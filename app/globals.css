@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --navy: #0b1c2c;
+  --navy-mid: #13293d;
+  --paper: #f4efe6;
+  --ink: #102033;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.sans {
+  font-family: "Segoe UI", system-ui, sans-serif;
+}

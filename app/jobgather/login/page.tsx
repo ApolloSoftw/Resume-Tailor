@@ -1,0 +1,12 @@
+import { JobGatherLoginPage } from "@/job gather/LoginPage";
+import { getSession } from "@/lib/auth";
+import { PORTALS } from "@/lib/portals";
+import { redirect } from "next/navigation";
+
+export default async function Page() {
+  const session = await getSession();
+  if (session?.role === PORTALS.jobgather.role) {
+    redirect(PORTALS.jobgather.homePath);
+  }
+  return <JobGatherLoginPage />;
+}
