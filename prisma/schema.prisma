@@ -34,6 +34,17 @@ model TechSkill {
   @@map("tech_skills")
 }
 
+model ResumeStyle {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  previewPdf  String       @map("preview_pdf")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  jobProfiles JobProfile[]
+
+  @@map("resume_style")
+}
+
 model Profile {
   id            String   @id @default(cuid())
   name          String
@@ -151,11 +162,12 @@ model JobProfile {
   bidStatus  String   @default("pending") @map("bid_status")
   reason     String   @default("")
   bidDate    DateTime @default(now()) @map("bid_date")
-  resumeLink    String  @default("") @map("resume_link")
-  resumeStyleId String? @map("resume_style_id")
-  cost          Float   @default(0)
-  jobUrl     JobUrl   @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  resumeLink    String       @default("") @map("resume_link")
+  resumeStyleId String?      @map("resume_style_id")
+  resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
+  cost          Float        @default(0)
+  jobUrl        JobUrl       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profile       Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, profileId])
   @@map("job_profile")
