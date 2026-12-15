@@ -1,3 +1,4 @@
+import { cleanPrompt } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { Prisma } from "@prisma/client";
@@ -11,7 +12,26 @@ export async function PATCH(
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const body = (await request.json()) as { name?: string };
+  const body = (await request.json()) as { name?: string; prompt?: string };
+  if (typeof body.prompt === "string") {
+    const cleaned = cleanPrompt(body.prompt);
+    if (cleaned.error) return NextResponse.json({ error: cleaned.error }, { status: 400 });
+    try {
+      const skill = await prisma.techSkill.update({
+        where: { id },
+        data: { basicPrompt: cleaned.prompt },
+      });
+      return NextResponse.json({
+        skill: { id: skill.id, name: skill.name, prompt: skill.basicPrompt },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        return NextResponse.json({ error: "That skill was not found." }, { status: 404 });
+      }
+      throw error;
+    }
+  }
+
   const name = body.name?.trim() ?? "";
   if (!name) {
     return NextResponse.json({ error: "Enter a skill name." }, { status: 400 });

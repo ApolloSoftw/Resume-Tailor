@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const skill = await prisma.techSkill.create({
       data: { name, sortOrder: (last?.sortOrder ?? 0) + 1 },
     });
-    return NextResponse.json({ skill: { id: skill.id, name: skill.name } });
+    return NextResponse.json({ skill: { id: skill.id, name: skill.name, prompt: skill.basicPrompt } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "That skill already exists." }, { status: 409 });

@@ -200,12 +200,12 @@ export function ProfileList({
               <SlidersIcon />
               Tech stack
             </button>
-            <button
+            <Link
+              href={`/admin/profiles/${profile.id}/bid`}
               className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
-              type="button"
             >
               Bid
-            </button>
+            </Link>
             <button
               className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60"
               type="button"

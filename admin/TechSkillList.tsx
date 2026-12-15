@@ -5,6 +5,7 @@ import { useState } from "react";
 export type TechSkillItem = {
   id: string;
   name: string;
+  prompt: string;
 };
 
 const bordered =
@@ -18,6 +19,10 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   const [editName, setEditName] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [promptSkill, setPromptSkill] = useState<TechSkillItem | null>(null);
+  const [promptDraft, setPromptDraft] = useState("");
+  const [promptError, setPromptError] = useState("");
+  const [savingPrompt, setSavingPrompt] = useState(false);
 
   function startEdit(skill: TechSkillItem) {
     setError("");
@@ -45,7 +50,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
         setError(data.error || "Could not add this skill.");
         return;
       }
-      setItems((current) => [...current, data.skill as TechSkillItem]);
+      setItems((current) => [...current, { ...(data.skill as TechSkillItem), prompt: data.skill?.prompt ?? "" }]);
       setDraft("");
       setAdding(false);
     } catch {
@@ -82,6 +87,40 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
       setError("Network error. Please try again.");
     } finally {
       setPending(false);
+    }
+  }
+
+  function openPrompt(skill: TechSkillItem) {
+    setError("");
+    setPromptError("");
+    setPromptSkill(skill);
+    setPromptDraft(skill.prompt);
+  }
+
+  async function savePrompt() {
+    if (!promptSkill) return;
+    setSavingPrompt(true);
+    setPromptError("");
+    try {
+      const response = await fetch(`/api/admin/tech-skills/${promptSkill.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: promptDraft }),
+      });
+      const data = (await response.json()) as { error?: string; skill?: TechSkillItem };
+      if (!response.ok || !data.skill) {
+        setPromptError(data.error || "Could not save this prompt.");
+        return;
+      }
+      const prompt = data.skill.prompt ?? promptDraft.trim();
+      setItems((current) =>
+        current.map((item) => (item.id === promptSkill.id ? { ...item, prompt } : item)),
+      );
+      setPromptSkill(null);
+    } catch {
+      setPromptError("Network error. Please try again.");
+    } finally {
+      setSavingPrompt(false);
     }
   }
 
@@ -191,8 +230,16 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
               </form>
             ) : (
               <>
-                <p className="font-medium">{skill.name}</p>
+                <div className="min-w-0">
+                  <p className="font-medium">{skill.name}</p>
+                  {skill.prompt ? (
+                    <p className="mt-1 line-clamp-2 text-sm text-neutral-500">{skill.prompt}</p>
+                  ) : null}
+                </div>
                 <div className="flex gap-2">
+                  <button className={bordered} type="button" onClick={() => openPrompt(skill)}>
+                    Prompt
+                  </button>
                   <button className={bordered} type="button" onClick={() => startEdit(skill)}>
                     Edit
                   </button>
@@ -205,6 +252,47 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
           </li>
         ))}
       </ul>
+      {promptSkill ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4"
+          onClick={() => setPromptSkill(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="basic-prompt-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="basic-prompt-title" className="text-xl font-semibold">
+              Basic prompt
+            </h2>
+            <p className="mt-1 text-sm text-neutral-500">{promptSkill.name}</p>
+            <textarea
+              className="mt-5 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800"
+              rows={8}
+              value={promptDraft}
+              aria-label="Basic prompt"
+              autoFocus
+              onChange={(event) => setPromptDraft(event.target.value)}
+            />
+            {promptError ? <p className="mt-3 text-sm text-red-700">{promptError}</p> : null}
+            <div className="mt-6 flex justify-end gap-2">
+              <button className={bordered} type="button" onClick={() => setPromptSkill(null)}>
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                type="button"
+                disabled={savingPrompt}
+                onClick={() => void savePrompt()}
+              >
+                {savingPrompt ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
