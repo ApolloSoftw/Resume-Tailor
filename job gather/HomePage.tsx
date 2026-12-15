@@ -1,6 +1,6 @@
-import { PortalHome } from "@/components/PortalHome";
+import { JobCheckPage } from "@/job gather/JobCheckPage";
 import type { SessionUser } from "@/lib/auth";
 
 export function JobGatherHomePage({ user }: { user: SessionUser }) {
-  return <PortalHome portalKey="jobgather" user={user} />;
+  return <JobCheckPage userName={user.name} />;
 }

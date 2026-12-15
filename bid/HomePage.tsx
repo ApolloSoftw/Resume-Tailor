@@ -1,6 +1,60 @@
-import { PortalHome } from "@/components/PortalHome";
+import { BidApplication, type BidJob, type BidProfile } from "@/bid/BidApplication";
 import type { SessionUser } from "@/lib/auth";
+import { asEducation, asWorkHistory } from "@/lib/profile-fields";
+import { prisma } from "@/lib/prisma";
 
-export function BidHomePage({ user }: { user: SessionUser }) {
-  return <PortalHome portalKey="bid" user={user} />;
+function dayKey(value: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(value);
+}
+
+function addressLine(address: string, city: string, state: string) {
+  const place = [city, state].filter(Boolean).join(", ");
+  return [address.trim(), place].filter(Boolean).join(", ");
+}
+
+export async function BidHomePage({ user }: { user: SessionUser }) {
+  const account = await prisma.account.findFirst({
+    where: { OR: [{ id: user.id }, { email: user.email }] },
+    include: {
+      profiles: {
+        where: { profile: { deletedStatus: false } },
+        include: { profile: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+
+  const records = account?.profiles.map((row) => row.profile) ?? [];
+  const profileIds = records.map((profile) => profile.id);
+  const bids = profileIds.length
+    ? await prisma.jobProfile.findMany({
+        where: { profileId: { in: profileIds } },
+        include: { jobUrl: true },
+        orderBy: { bidDate: "asc" },
+      })
+    : [];
+
+  const profiles: BidProfile[] = records.map((profile) => ({
+    id: profile.id,
+    name: profile.name,
+    email: profile.email,
+    password: profile.password,
+    phone: profile.phone,
+    age: profile.age,
+    address: addressLine(profile.address, profile.city, profile.state),
+    linkedinUrl: profile.linkedinUrl,
+    workHistory: asWorkHistory(profile.workHistory),
+    education: asEducation(profile.education),
+  }));
+  const jobs: BidJob[] = bids.map((bid) => ({
+    id: bid.id,
+    date: dayKey(bid.bidDate),
+    link: bid.jobUrl.companyApplicationLink,
+    profileId: bid.profileId,
+    status: bid.bidStatus === "done" || bid.bidStatus === "failed" ? bid.bidStatus : "pending",
+    reason: bid.reason,
+    resumeLink: bid.resumeLink,
+  }));
+
+  return <BidApplication userName={user.name} profiles={profiles} jobs={jobs} today={dayKey(new Date())} />;
 }

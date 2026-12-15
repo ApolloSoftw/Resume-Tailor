@@ -80,8 +80,7 @@ export function LoginScreen({ portal }: { portal: Portal }) {
                   Email
                 </span>
                 <input
-                  className="mt-2 w-full rounded-lg border border-[#d5cbbb] bg-white px-3 py-2.5 outline-none focus:border-transparent focus:ring-2"
-                  style={{ ["--tw-ring-color" as string]: portal.accent }}
+                  className="mt-2 w-full rounded-lg border border-[#d5cbbb] bg-white px-3 py-2.5 outline-none focus:border-neutral-800"
                   type="email"
                   autoComplete="email"
                   value={email}
@@ -95,8 +94,7 @@ export function LoginScreen({ portal }: { portal: Portal }) {
                   Password
                 </span>
                 <input
-                  className="mt-2 w-full rounded-lg border border-[#d5cbbb] bg-white px-3 py-2.5 outline-none focus:border-transparent focus:ring-2"
-                  style={{ ["--tw-ring-color" as string]: portal.accent }}
+                  className="mt-2 w-full rounded-lg border border-[#d5cbbb] bg-white px-3 py-2.5 outline-none focus:border-neutral-800"
                   type="password"
                   autoComplete="current-password"
                   value={password}

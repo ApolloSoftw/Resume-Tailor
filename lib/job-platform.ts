@@ -1,0 +1,433 @@
+import { safeFetch } from "@/lib/employer/network";
+
+export type PlatformJob = {
+  applyLinks: string[];
+  title: string;
+  company: string;
+  text: string;
+  remote: string;
+  clearance: string;
+  posted: string;
+  location: string;
+  companyWebsite: string;
+  html: string;
+  blocked: boolean;
+};
+
+const BROWSER_HEADERS = {
+  Accept: "application/json, text/plain, */*",
+  "User-Agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+  Origin: "https://jobright.ai",
+  Referer: "https://jobright.ai/",
+  "x-client-type": "web",
+};
+
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function jobrightId(url: string) {
+  const parts = new URL(url).pathname.split("/").filter(Boolean);
+  const info = parts.lastIndexOf("info");
+  return info >= 0 ? parts[info + 1] ?? "" : "";
+}
+
+function linkedinId(url: string) {
+  const parsed = new URL(url);
+  const current = parsed.searchParams.get("currentJobId");
+  if (current && /^\d{5,}$/.test(current)) return current;
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  const view = parts.lastIndexOf("view");
+  const slug = view >= 0 ? parts[view + 1] ?? "" : "";
+  return slug.match(/(\d{5,})$/)?.[1] ?? "";
+}
+
+function blankPlatform(partial: Partial<PlatformJob> = {}): PlatformJob {
+  return {
+    applyLinks: [],
+    title: "",
+    company: "",
+    text: "",
+    remote: "",
+    clearance: "",
+    posted: "",
+    location: "",
+    companyWebsite: "",
+    html: "",
+    blocked: false,
+    ...partial,
+  };
+}
+
+async function readJson(url: string, init?: { method?: "GET" | "POST"; headers?: Record<string, string>; body?: string }) {
+  const response = await safeFetch(url, {
+    method: init?.method,
+    headers: init?.headers,
+    body: init?.body,
+    accept: "application/json",
+    timeoutMs: 10000,
+  });
+  if (!response?.ok) return null;
+  try {
+    return JSON.parse(response.body) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function readText(url: string) {
+  const response = await safeFetch(url, {
+    accept: "text/html,application/xhtml+xml",
+    headers: { "User-Agent": BROWSER_HEADERS["User-Agent"] },
+    timeoutMs: 10000,
+  });
+  if (!response) return { html: "", blocked: true };
+  if (response.blocked || !response.ok) return { html: "", blocked: response.blocked };
+  return { html: response.body, blocked: false };
+}
+
+function asRecord(value: unknown) {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+function textOf(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function stringList(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.map(textOf).filter(Boolean);
+}
+
+function skillNames(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      const record = asRecord(item);
+      return textOf(record?.skill) || textOf(record?.displayName) || textOf(record?.featureName);
+    })
+    .filter(Boolean);
+}
+
+function httpLinks(...values: unknown[]) {
+  const links: string[] = [];
+  for (const value of values) {
+    const text = textOf(value).replace(/\\u0026/g, "&").replace(/\\\//g, "/");
+    if (/^https?:\/\//i.test(text)) links.push(text);
+  }
+  return links;
+}
+
+function jobRecordText(job: Record<string, unknown> | null) {
+  if (!job) return "";
+  const qualifications = asRecord(job.qualifications);
+  return [
+    textOf(job.jobTitle),
+    textOf(job.jobNlpTitle),
+    textOf(job.jobSummary),
+    textOf(job.jdResponsibilitySummary),
+    ...stringList(job.coreResponsibilities),
+    ...stringList(job.skillSummaries),
+    ...stringList(job.benefitsSummaries),
+    ...stringList(qualifications?.mustHave),
+    ...stringList(qualifications?.preferredHave),
+    ...skillNames(job.jdCoreSkills),
+    ...skillNames(job.skillMatchingScores),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function workplaceModel(value: string) {
+  const model = value.toLowerCase().replace(/[\s_]+/g, "-");
+  if (model === "remote") return "remote";
+  if (model === "hybrid") return "hybrid";
+  if (model === "onsite" || model === "on-site") return "onsite";
+  return "";
+}
+
+function remoteFromJob(job: Record<string, unknown> | null) {
+  const listed = new Set<string>();
+  const top = workplaceModel(textOf(job?.workModel));
+  const locations = job?.jobLocationWorkModels;
+  if (Array.isArray(locations)) {
+    for (const item of locations) {
+      const models = asRecord(item)?.workModel;
+      if (!Array.isArray(models)) continue;
+      for (const entry of models) {
+        const model = workplaceModel(textOf(entry));
+        if (model) listed.add(model);
+      }
+    }
+  }
+  if (top === "hybrid" || listed.has("hybrid")) return "Hybrid";
+  if (top === "onsite") return "On-site";
+  if (top === "remote") return "Fully remote";
+  if (listed.has("remote") && listed.has("onsite")) return "Hybrid";
+  if (listed.has("onsite")) return "On-site";
+  if (listed.has("remote") || job?.isRemote === true) return "Fully remote";
+  return "";
+}
+
+function clearanceFromJob(job: Record<string, unknown> | null) {
+  if (job?.isClearanceRequired === true) return "Required";
+  return "";
+}
+
+async function jobrightShare(id: string) {
+  const payload = asRecord(await readJson(`https://swan-api.jobright.ai/swan/share/job/${encodeURIComponent(id)}`, {
+    headers: BROWSER_HEADERS,
+  }));
+  const result = asRecord(payload?.result);
+  const detail = asRecord(result?.jobDetail);
+  const company = asRecord(detail?.companyResult);
+  return {
+    job: asRecord(detail?.jobResult),
+    company: textOf(company?.companyName),
+    companyWebsite: textOf(company?.companyURL),
+    location: textOf(asRecord(detail?.jobResult)?.jobLocation),
+  };
+}
+
+async function jobrightSimilar(id: string) {
+  const payload = asRecord(
+    await readJson("https://swan-api.jobright.ai/swan/recommend/similar/jobs", {
+      method: "POST",
+      headers: { ...BROWSER_HEADERS, "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: id }),
+    }),
+  );
+  const list = asRecord(payload?.result)?.jobList;
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item) => asRecord(asRecord(item)?.jobResult))
+    .filter((job): job is Record<string, unknown> => Boolean(job));
+}
+
+const JOB_BOARDS = [
+  "linkedin.com",
+  "jobright.ai",
+  "indeed.com",
+  "glassdoor.com",
+  "ziprecruiter.com",
+  "dice.com",
+  "monster.com",
+  "simplyhired.com",
+  "wellfound.com",
+  "angel.co",
+  "builtin.com",
+  "remoteok.com",
+  "weworkremotely.com",
+];
+
+function isJobBoard(url: string) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return JOB_BOARDS.some((board) => host === board || host.endsWith(`.${board}`));
+  } catch {
+    return true;
+  }
+}
+
+function employerLinksFromJob(job: Record<string, unknown> | null) {
+  if (!job) return [];
+  return httpLinks(job.applyLink, job.originalUrl).filter((link) => !isJobBoard(link));
+}
+
+function employerLinkForJob(jobs: Record<string, unknown>[], id: string) {
+  const job = jobs.find((item) => textOf(item.jobId) === id);
+  return employerLinksFromJob(job ?? null)[0] ?? "";
+}
+
+async function employerLinkFromNeighbors(id: string, neighbors: Record<string, unknown>[]) {
+  const ids = neighbors
+    .map((job) => textOf(job.jobId))
+    .filter((jobId) => jobId && jobId !== id)
+    .slice(0, 4);
+  const lists = await Promise.all(ids.map((jobId) => jobrightSimilar(jobId)));
+  for (const list of lists) {
+    const link = employerLinkForJob(list, id);
+    if (link) return link;
+  }
+  return "";
+}
+
+async function jobrightSearch(title: string) {
+  const payload = asRecord(
+    await readJson(
+      "https://swan-api.jobright.ai/swan/recommend/visitor-search?lite=false&count=8&position=0&searchType=job-title&sortCondition=1",
+      {
+        method: "POST",
+        headers: { ...BROWSER_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobTaxonomyList: [{ taxonomyId: "00-00-00", title }],
+          jobTitle: title,
+          locations: [],
+          jobTypes: [],
+          seniority: [],
+          workModel: [],
+          country: "US",
+          companies: [],
+          excludedCompanies: [],
+        }),
+      },
+    ),
+  );
+  const list = asRecord(payload?.result)?.jobList;
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item) => asRecord(asRecord(item)?.jobResult))
+    .filter((job): job is Record<string, unknown> => Boolean(job));
+}
+
+async function loadJobright(url: string): Promise<PlatformJob | null> {
+  const id = jobrightId(url);
+  if (!id) return null;
+
+  const detail = await jobrightShare(id);
+  const job = detail.job;
+  if (!job) return null;
+  const title = textOf(job.jobTitle);
+  const direct = employerLinksFromJob(job);
+  const similar = await jobrightSimilar(id);
+  const fromList = employerLinkForJob(similar, id);
+  const fromNeighbors = direct[0] || fromList ? "" : await employerLinkFromNeighbors(id, similar);
+  const applyLinks = [...new Set([...direct, fromList, fromNeighbors].filter(Boolean))];
+
+  return blankPlatform({
+    applyLinks,
+    title,
+    company: detail.company,
+    companyWebsite: detail.companyWebsite,
+    location: detail.location,
+    text: jobRecordText(job),
+    remote: remoteFromJob(job),
+    clearance: clearanceFromJob(job),
+    posted: textOf(job?.publishTime),
+  });
+}
+
+function stripTags(html: string) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function linkedinField(html: string, pattern: RegExp) {
+  const match = html.match(pattern)?.[1] ?? "";
+  return stripTags(match);
+}
+
+function linkedinJsonField(html: string, key: string) {
+  const match = html.match(new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])+)"`));
+  if (!match?.[1]) return "";
+  try {
+    return stripTags(JSON.parse(`"${match[1]}"`));
+  } catch {
+    return stripTags(match[1].replace(/\\u0026/g, "&").replace(/\\\//g, "/"));
+  }
+}
+
+function firstLinkedInField(html: string, patterns: RegExp[]) {
+  for (const pattern of patterns) {
+    const value = linkedinField(html, pattern);
+    if (value && !/^\d{5,}$/.test(value)) return value;
+  }
+  return "";
+}
+
+export function parseLinkedInPosting(html: string) {
+  const title = firstLinkedInField(html, [
+    /top-card-layout__title[^>]*>([\s\S]*?)<\/h[1-6]>/i,
+    /topcard__title[^>]*>([\s\S]*?)<\/h[1-6]>/i,
+    /<h[12][^>]*class="[^"]*(?:top-card|topcard)[^"]*"[^>]*>([\s\S]*?)<\/h[12]>/i,
+  ]);
+  const company =
+    firstLinkedInField(html, [
+      /topcard__org-name-link[^>]*>([\s\S]*?)<\/a>/i,
+      /topcard__flavor--black-link[^>]*>([\s\S]*?)<\/a>/i,
+    ]) || linkedinJsonField(html, "companyName");
+  return {
+    title,
+    company,
+    location: firstLinkedInField(html, [/topcard__flavor--bullet[^>]*>([\s\S]*?)<\//i]),
+    workplace: firstLinkedInField(html, [
+      /Workplace type[\s\S]{0,400}?description__job-criteria-text[^>]*>([\s\S]*?)</i,
+    ]),
+    description: firstLinkedInField(html, [/show-more-less-html__markup[^>]*>([\s\S]*?)<\/div>/i]),
+  };
+}
+
+async function loadLinkedIn(url: string): Promise<PlatformJob | null> {
+  const id = linkedinId(url);
+  if (!id) return null;
+  const page = await readText(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`);
+  if (!page.html) return blankPlatform({ blocked: page.blocked });
+  const html = page.html;
+  const posting = parseLinkedInPosting(html);
+
+  return blankPlatform({
+    applyLinks: [],
+    title: posting.title,
+    company: posting.company,
+    location: posting.location,
+    remote: remoteFromWorkplace(posting.workplace),
+    html,
+    text: [posting.title, posting.company, posting.workplace, posting.description].filter(Boolean).join("\n"),
+  });
+}
+
+function remoteFromWorkplace(value: string) {
+  const workplace = value.toLowerCase();
+  if (!workplace) return "";
+  if (workplace.includes("hybrid")) return "Hybrid";
+  if (workplace.includes("on-site") || workplace.includes("onsite")) return "On-site";
+  if (workplace.includes("remote")) return "Fully remote";
+  return "";
+}
+
+const HTML_PLATFORMS = [
+  "indeed.com",
+  "glassdoor.com",
+  "ziprecruiter.com",
+  "dice.com",
+  "monster.com",
+  "simplyhired.com",
+  "wellfound.com",
+  "angel.co",
+  "builtin.com",
+  "remoteok.com",
+  "weworkremotely.com",
+];
+
+async function loadPublicHtml(url: string): Promise<PlatformJob> {
+  const page = await readText(url);
+  if (!page.html) return blankPlatform({ blocked: page.blocked });
+  return blankPlatform({
+    html: page.html,
+    text: stripTags(page.html).slice(0, 8000),
+  });
+}
+
+export async function loadPlatformJob(url: string): Promise<PlatformJob | null> {
+  const host = hostOf(url);
+  if (host.endsWith("jobright.ai")) return loadJobright(url);
+  if (host.endsWith("linkedin.com")) return loadLinkedIn(url);
+  if (HTML_PLATFORMS.some((platform) => host === platform || host.endsWith(`.${platform}`))) {
+    return loadPublicHtml(url);
+  }
+  return null;
+}

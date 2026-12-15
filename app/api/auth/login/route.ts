@@ -1,3 +1,4 @@
+import { asPermissions, permissionRoles } from "@/lib/account-permissions";
 import { createSession } from "@/lib/auth";
 import { PORTAL_ROLES, type PortalRole } from "@/lib/portals";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +22,24 @@ export async function POST(request: Request) {
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
-    return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    const account = await prisma.account.findUnique({ where: { email } });
+    const roles = account ? permissionRoles(asPermissions(account.permission)) : [];
+    if (!account || account.password !== password) {
+      return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
+    if (!roles.includes(role)) {
+      return NextResponse.json(
+        { error: `This account cannot access the ${role.toLowerCase().replace("_", " ")} portal.` },
+        { status: 403 },
+      );
+    }
+    const token = await createSession({
+      id: account.id,
+      email: account.email,
+      name: account.email,
+      role,
+    });
+    return NextResponse.json(sessionResponse(request, token));
   }
 
   const passwordOk = await bcrypt.compare(password, user.passwordHash);
@@ -36,12 +54,20 @@ export async function POST(request: Request) {
     );
   }
 
-  await createSession({
+  const token = await createSession({
     id: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json(sessionResponse(request, token));
 }
+
+function sessionResponse(request: Request, token: string) {
+  if (request.headers.get("x-apollo-client") === "extension") {
+    return { ok: true, token };
+  }
+  return { ok: true };
+}
+

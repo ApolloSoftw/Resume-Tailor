@@ -13,6 +13,104 @@ enum Role {
   BID
 }
 
+model ApiKey {
+  id        String @id @default(cuid())
+  purpose   String
+  profileId String @default("") @map("profileID")
+  model     String
+  value     String
+
+  @@map("apikey")
+}
+
+model TechSkill {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  sortOrder Int       @default(0) @map("sort_order")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  profiles  Profile[]
+
+  @@map("tech_skills")
+}
+
+model Profile {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  password      String   @default("")
+  phone         String
+  age           Int?
+  address       String   @default("")
+  city          String   @default("")
+  state         String   @default("")
+  linkedinUrl   String   @default("") @map("linkedin_url")
+  workHistory   Json     @default("[]") @map("work_history")
+  education     Json     @default("[]")
+  enabled       Boolean    @default(true)
+  deletedStatus Boolean    @default(false) @map("deleted_status")
+  techSkillId   String?    @map("tech_skill_id")
+  techSkill     TechSkill? @relation(fields: [techSkillId], references: [id], onDelete: SetNull)
+  accountHold   AccountProfile?
+  jobProfiles   JobProfile[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@map("profiles")
+}
+
+model Account {
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  password           String
+  permission         Json              @default("[]")
+  googleConnectionId String?           @map("google_connection_id")
+  driveFolderId      String            @default("") @map("drive_folder_id")
+  driveFolderName    String            @default("") @map("drive_folder_name")
+  googleConnection   GoogleConnection? @relation(fields: [googleConnectionId], references: [id], onDelete: SetNull)
+  profiles           AccountProfile[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@map("accounts")
+}
+
+model GoogleAppConfig {
+  id                    String   @id @default("default")
+  clientId              String   @default("") @map("client_id")
+  clientSecretEncrypted String   @default("") @map("client_secret_encrypted")
+  pickerApiKey          String   @default("") @map("picker_api_key")
+  appId                 String   @default("") @map("app_id")
+  updatedAt             DateTime @updatedAt
+
+  @@map("google_app_config")
+}
+
+model GoogleConnection {
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  refreshTokenEncrypted String    @map("refresh_token_encrypted")
+  folderId              String    @default("") @map("folder_id")
+  folderName            String    @default("") @map("folder_name")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  accounts              Account[]
+
+  @@map("google_connections")
+}
+
+model AccountProfile {
+  id        String   @id @default(cuid())
+  accountId String   @map("account_id")
+  profileId String   @unique @map("profile_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("account_profiles")
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -21,4 +119,84 @@ model User {
   role         Role
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  jobs         Job[]
+  jobUrls      JobUrl[]
+}
+
+model JobUrl {
+  id              String    @id @default(cuid())
+  addedAt         DateTime  @default(now()) @map("added_date")
+  platform        String
+  companyApplicationLink String @map("company_application_link")
+  company         String    @default("")
+  role            String    @default("")
+  jobPlatformLink String    @map("job_platform_link")
+  stack           String    @default("")
+  remote          String    @default("")
+  clearanceStatus String    @default("") @map("clearance_status")
+  jobPostedDate   DateTime? @map("job_posted_date")
+  addedById       String?
+  addedBy         User?          @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  sheetSyncs      JobSheetSync[]
+  jobProfiles     JobProfile[]
+
+  @@map("job_urls")
+}
+
+model JobProfile {
+  id         String   @id @default(cuid())
+  jobId      String   @map("job_id")
+  profileId  String   @map("profile_id")
+  already    Boolean  @default(false)
+  bidStatus  String   @default("pending") @map("bid_status")
+  reason     String   @default("")
+  bidDate    DateTime @default(now()) @map("bid_date")
+  resumeLink    String  @default("") @map("resume_link")
+  resumeStyleId String? @map("resume_style_id")
+  cost          Float   @default(0)
+  jobUrl     JobUrl   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, profileId])
+  @@map("job_profile")
+}
+
+model JobSheetSync {
+  id        String   @id @default(cuid())
+  jobUrlId  String   @map("job_url_id")
+  profileId String   @map("profile_id")
+  sheetName String   @default("") @map("sheet_name")
+  status    String
+  error     String   @default("")
+  updatedAt DateTime @updatedAt
+  jobUrl    JobUrl   @relation(fields: [jobUrlId], references: [id], onDelete: Cascade)
+
+  @@unique([jobUrlId, profileId])
+  @@map("job_sheet_syncs")
+}
+
+model CompanyBoard {
+  id          String   @id @default(cuid())
+  companyKey  String   @map("company_key")
+  companyName String   @map("company_name")
+  provider    String
+  boardId     String   @map("board_id")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([companyKey, provider, boardId])
+  @@map("company_boards")
+}
+
+model Job {
+  id                 String   @id @default(cuid())
+  url                String
+  title              String?
+  techStack          String
+  remote             String
+  securityClearance  String
+  addedById          String
+  addedBy            User     @relation(fields: [addedById], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }

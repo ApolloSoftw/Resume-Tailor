@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { PortalRole } from "./portals";
 
 const COOKIE_NAME = "apollo_session";
@@ -34,6 +34,16 @@ export async function createSession(user: SessionUser) {
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
+  return token;
+}
+
+async function readSessionToken() {
+  const cookieStore = await cookies();
+  const fromCookie = cookieStore.get(COOKIE_NAME)?.value;
+  if (fromCookie) return fromCookie;
+  const headerStore = await headers();
+  const header = headerStore.get("authorization") ?? "";
+  return /^Bearer\s+(\S+)/i.exec(header)?.[1] ?? "";
 }
 
 export async function clearSession() {
@@ -42,8 +52,7 @@ export async function clearSession() {
 }
 
 export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
+  const token = await readSessionToken();
   if (!token) return null;
 
   try {
