@@ -1,6 +1,6 @@
 import { bidAction, jobActivityDetail, recordActivity } from "@/lib/activity";
 import { BID_STATUSES } from "@/lib/bid-status";
-import { profileHeldByAccount } from "@/lib/profile-admin";
+import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { publishInterviewResume } from "@/lib/schedule-interview";
@@ -27,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         select: {
           name: true,
           deletedStatus: true,
-          accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
+          ...profileHoldInclude,
         },
       },
     },

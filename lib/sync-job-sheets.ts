@@ -2,7 +2,7 @@ import { withLock } from "@/lib/async-lock";
 import { scheduleBidDocuments } from "@/lib/generate-bid-documents";
 import { accessTokenForConnection } from "@/lib/google-oauth";
 import { appendProfileJobSheet } from "@/lib/google-job-sheet";
-import { canHoldProfiles } from "@/lib/profile-admin";
+import { capableHolds } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
@@ -44,15 +44,18 @@ async function syncJobSheet(
     where: {
       enabled: true,
       deletedStatus: false,
-      accountHold: { isNot: null },
+      accountHolds: { some: {} },
     },
     orderBy: { name: "asc" },
     include: {
       techSkills: { select: { techSkillId: true } },
-      accountHold: { include: { account: { include: { googleConnection: true } } } },
+      accountHolds: {
+        orderBy: { createdAt: "asc" },
+        include: { account: { include: { googleConnection: true } } },
+      },
     },
   });
-  const heldProfiles = profiles.filter((profile) => canHoldProfiles(profile.accountHold?.account.permission));
+  const heldProfiles = profiles.filter((profile) => capableHolds(profile.accountHolds).length > 0);
   const matches = job.stack
     ? heldProfiles.filter((profile) => profile.techSkills.some((skill) => skill.techSkillId === job.stack))
     : [];
@@ -92,7 +95,7 @@ async function syncJobSheet(
       where: { jobUrlId_profileId: { jobUrlId, profileId: profile.id } },
     });
     if (existing?.status !== "synced") {
-      const drive = await adminDrive(profile.accountHold?.account, drives);
+      const drive = await adminDrive(sheetAccount(profile.accountHolds), drives);
       if ("error" in drive) {
         failures.push(`${profile.name}: ${drive.error}`);
         continue;
@@ -163,6 +166,27 @@ async function syncJobSheet(
     sheetError,
     needsRetry: failures.length > 0,
   };
+}
+
+function sheetAccount(
+  holds: {
+    createdAt: Date;
+    account: {
+      id: string;
+      email: string;
+      permission: unknown;
+      driveFolderId: string;
+      googleConnection: { folderId: string; refreshTokenEncrypted: string } | null;
+    };
+  }[],
+) {
+  const capable = capableHolds(holds);
+  const ready = capable.find((hold) => {
+    const connection = hold.account.googleConnection;
+    const folderId = hold.account.driveFolderId || connection?.folderId || "";
+    return Boolean(connection && folderId);
+  });
+  return (ready ?? capable[0])?.account;
 }
 
 function adminDrive(

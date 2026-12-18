@@ -1,6 +1,6 @@
 import { recordActivity } from "@/lib/activity";
 import { DriveActionError, uploadResumePdf } from "@/lib/google-resume-style";
-import { canHoldProfiles } from "@/lib/profile-admin";
+import { capableHolds } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { tailoredResumeFile } from "@/lib/resume-file";
 
@@ -15,7 +15,10 @@ export async function publishInterviewResume(
       profile: {
         include: {
           resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
-          accountHold: { include: { account: { select: { id: true, permission: true } } } },
+          accountHolds: {
+            orderBy: { createdAt: "asc" },
+            include: { account: { select: { id: true, permission: true } } },
+          },
         },
       },
     },
@@ -29,8 +32,9 @@ export async function publishInterviewResume(
     return { resumePdfLink: existingLink };
   }
 
-  const holder = bid.profile.accountHold?.account;
-  if (!holder || !canHoldProfiles(holder.permission)) {
+  const holds = capableHolds(bid.profile.accountHolds);
+  const holder = holds.find((hold) => hold.accountId === options?.actor?.id)?.account ?? holds[0]?.account;
+  if (!holder) {
     return { error: "This profile is not assigned to an account.", status: 400 as const };
   }
 

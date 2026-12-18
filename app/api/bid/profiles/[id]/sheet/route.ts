@@ -1,4 +1,4 @@
-import { profileHeldByAccount } from "@/lib/profile-admin";
+import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { urlSheetForProfile } from "@/lib/profile-sheet";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     where: { id },
     include: {
       techSkills: { select: { techSkillId: true } },
-      accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
+      ...profileHoldInclude,
     },
   });
   if (!profile || !profileHeldByAccount(profile, auth.id)) {

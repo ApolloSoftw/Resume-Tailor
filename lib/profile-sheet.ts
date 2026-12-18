@@ -1,6 +1,6 @@
 import { DriveActionError, driveForAccount } from "@/lib/google-resume-style";
 import { findProfileJobSheet, profileSheetUrl } from "@/lib/google-job-sheet";
-import { canHoldProfiles, profileHeldByAccount } from "@/lib/profile-admin";
+import { capableHolds, canHoldProfiles, profileHeldByAccount, type ProfileHold } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 
 type HeldProfile = {
@@ -8,7 +8,7 @@ type HeldProfile = {
   name: string;
   deletedStatus: boolean;
   techSkills: { techSkillId: string }[];
-  accountHold: { accountId: string; account: { permission: unknown } } | null;
+  accountHolds: ProfileHold[];
 };
 
 export async function urlSheetForProfile(
@@ -17,8 +17,8 @@ export async function urlSheetForProfile(
   if (!profileHeldByAccount(profile)) {
     return { error: "That profile was not found.", status: 404 as const };
   }
-  const accountId = profile.accountHold?.accountId ?? "";
-  if (!accountId) {
+  const holds = capableHolds(profile.accountHolds);
+  if (holds.length === 0) {
     return { error: "This profile is not assigned to an account.", status: 400 as const };
   }
 
@@ -33,20 +33,24 @@ export async function urlSheetForProfile(
     ...profile.techSkills.map((skill) => `${profile.name}_${skill.techSkillId}`),
   ];
 
-  try {
-    const drive = await driveForAccount(accountId);
-    const spreadsheetId = await findProfileJobSheet(drive.token, drive.folderId, sheetName, previousNames);
-    if (!spreadsheetId) {
-      return { error: "This profile has no URL sheet yet.", status: 404 as const };
+  let lastError = "This profile has no URL sheet yet.";
+  let lastStatus: 400 | 404 | 502 = 404;
+  for (const hold of holds) {
+    try {
+      const drive = await driveForAccount(hold.accountId);
+      const spreadsheetId = await findProfileJobSheet(drive.token, drive.folderId, sheetName, previousNames);
+      if (spreadsheetId) {
+        return { id: profile.id, name: profile.name, url: profileSheetUrl(spreadsheetId) };
+      }
+    } catch (error) {
+      lastError =
+        error instanceof DriveActionError || error instanceof Error
+          ? error.message
+          : "Could not open this Google Sheet.";
+      lastStatus = 502;
     }
-    return { id: profile.id, name: profile.name, url: profileSheetUrl(spreadsheetId) };
-  } catch (error) {
-    const message =
-      error instanceof DriveActionError || error instanceof Error
-        ? error.message
-        : "Could not open this Google Sheet.";
-    return { error: message, status: 502 as const };
   }
+  return { error: lastError, status: lastStatus };
 }
 
 export async function urlSheetsForJobGather(techSkillId: string, accountId: string) {
@@ -54,19 +58,27 @@ export async function urlSheetsForJobGather(techSkillId: string, accountId: stri
     where: {
       enabled: true,
       deletedStatus: false,
-      accountHold: { accountId },
+      accountHolds: { some: { accountId } },
       ...(techSkillId ? { techSkills: { some: { techSkillId } } } : {}),
     },
     orderBy: { name: "asc" },
     include: {
       techSkills: { select: { techSkillId: true } },
-      accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
+      accountHolds: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          accountId: true,
+          createdAt: true,
+          account: { select: { permission: true } },
+        },
+      },
     },
   });
 
   const sheets: Array<{ id: string; name: string; url: string }> = [];
   for (const profile of profiles) {
-    if (!canHoldProfiles(profile.accountHold?.account.permission)) continue;
+    const hold = profile.accountHolds.find((item) => item.accountId === accountId);
+    if (!canHoldProfiles(hold?.account.permission)) continue;
     const sheet = await urlSheetForProfile(profile);
     if ("url" in sheet && sheet.id && sheet.name) {
       sheets.push({ id: sheet.id, name: sheet.name, url: sheet.url });

@@ -28,6 +28,7 @@ type AssignableProfile = {
   email: string;
   enabled: boolean;
   held: boolean;
+  heldBy: string[];
 };
 
 const PERMISSIONS = [
@@ -411,7 +412,7 @@ export function AccountList({ accounts }: { accounts: AccountItem[] }) {
                     onToggle={toggleProfile}
                   />
                   <ProfileChecks
-                    title="Not held by any account"
+                    title="Available profiles"
                     profiles={choices.filter((profile) => !selectedIds.includes(profile.id))}
                     selectedIds={selectedIds}
                     onToggle={toggleProfile}
@@ -471,6 +472,11 @@ function ProfileChecks({
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{profile.name}</span>
                 <span className="mt-0.5 block truncate text-[#6d7b8a]">{profile.email}</span>
+                {profile.heldBy.length > 0 ? (
+                  <span className="mt-0.5 block truncate text-[#6d7b8a]">
+                    Also held by {profile.heldBy.join(", ")}
+                  </span>
+                ) : null}
               </span>
               <span className="w-16 shrink-0 text-right text-[#6d7b8a]">
                 {profile.enabled ? "Enabled" : "Disabled"}

@@ -1,5 +1,5 @@
 import { generateBidDocument } from "@/lib/generate-bid-documents";
-import { profileHeldByAccount } from "@/lib/profile-admin";
+import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
@@ -18,7 +18,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       profile: {
         select: {
           deletedStatus: true,
-          accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
+          ...profileHoldInclude,
         },
       },
     },

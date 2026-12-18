@@ -1,4 +1,4 @@
-import { profileHeldByAccount } from "@/lib/profile-admin";
+import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { tailoredCoverLetterFile } from "@/lib/resume-file";
 import { contentDisposition } from "@/lib/resume-pdf";
 import { profileAddressLine } from "@/lib/profile-fields";
@@ -28,7 +28,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     include: {
       profile: {
         include: {
-          accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
+          ...profileHoldInclude,
           coverLetterStyle: { select: { driveFileId: true, googleConnectionId: true } },
         },
       },
