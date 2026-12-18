@@ -45,7 +45,7 @@ form.addEventListener("submit", async (event) => {
     await saveSession({ server, token: data.token });
     location.href = "check.html";
   } catch {
-    showError("Cannot reach the Job Gather app. Start it, then try again.");
+    showError("Cannot reach the Job Gather app. Check the app address, then try again.");
   } finally {
     submitButton.disabled = false;
     submitButton.textContent = "Enter Job Gather";
