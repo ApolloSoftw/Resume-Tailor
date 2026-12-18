@@ -76,6 +76,14 @@ function formatAdded(value: string) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+function addedDateKey(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function JobUrlList({
   jobs,
   skills,
@@ -85,6 +93,7 @@ export function JobUrlList({
 }) {
   const [items, setItems] = useState(jobs);
   const [query, setQuery] = useState("");
+  const [date, setDate] = useState("");
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,14 +104,15 @@ export function JobUrlList({
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return items;
-    return items.filter((job) =>
-      [job.company, job.role, job.platform, job.companyApplicationLink, job.stackName, job.finderName]
+    return items.filter((job) => {
+      if (date && addedDateKey(job.addedAt) !== date) return false;
+      if (!needle) return true;
+      return [job.company, job.role, job.platform, job.companyApplicationLink, job.stackName, job.finderName]
         .join(" ")
         .toLowerCase()
-        .includes(needle),
-    );
-  }, [items, query]);
+        .includes(needle);
+    });
+  }, [items, query, date]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -208,7 +218,7 @@ export function JobUrlList({
         )}
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input
           className={`${fieldClass} max-w-md`}
           value={query}
@@ -219,6 +229,31 @@ export function JobUrlList({
           placeholder="Search company, role, seeker, or link"
           aria-label="Search job URLs"
         />
+        <label className="flex items-center gap-2 text-sm text-[#3f4a55]">
+          Date
+          <input
+            className={`${fieldClass} w-auto`}
+            type="date"
+            value={date}
+            aria-label="Filter job URLs by added date"
+            onChange={(event) => {
+              setDate(event.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        {date ? (
+          <button
+            className={bordered}
+            type="button"
+            onClick={() => {
+              setDate("");
+              setPage(1);
+            }}
+          >
+            Clear date
+          </button>
+        ) : null}
       </div>
 
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
@@ -303,7 +338,7 @@ export function JobUrlList({
             {pageRows.length === 0 ? (
               <tr>
                 <td className="px-4 py-6 text-[#6d7b8a]" colSpan={8}>
-                  {items.length === 0 ? "No job URLs saved yet." : "No job URLs match this search."}
+                  {items.length === 0 ? "No job URLs saved yet." : "No job URLs match this search or date."}
                 </td>
               </tr>
             ) : (
