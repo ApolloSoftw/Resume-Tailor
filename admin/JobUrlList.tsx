@@ -130,16 +130,16 @@ export function JobUrlList({
     setError("");
   }
 
-  async function copyPlatformLink(job: JobUrlItem) {
-    const text = job.platformJobUrl.trim();
+  async function copyLink(key: string, value: string, failure: string) {
+    const text = value.trim();
     if (!text) return;
     setError("");
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(job.id);
-      window.setTimeout(() => setCopiedId((current) => (current === job.id ? "" : current)), 1200);
+      setCopiedId(key);
+      window.setTimeout(() => setCopiedId((current) => (current === key ? "" : current)), 1200);
     } catch {
-      setError("Could not copy this job platform link.");
+      setError(failure);
     }
   }
 
@@ -286,16 +286,16 @@ export function JobUrlList({
       ) : null}
 
       <div className="mt-8 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
-        <table className="w-full min-w-[72rem] text-left text-sm">
+        <table className="w-full min-w-[64rem] text-left text-sm">
           <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-4 py-3 font-medium">Added</th>
               <th className="px-4 py-3 font-medium">Company</th>
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Platform</th>
-              <th className="px-4 py-3 font-medium">Job URL</th>
-              <th className="px-4 py-3 font-medium">Sought by</th>
+              <th className="px-4 py-3 font-medium">Who</th>
               <th className="px-4 py-3 font-medium">Stack</th>
+              <th className="px-4 py-3 font-medium">Application link</th>
               <th className="px-4 py-3 font-medium">Platform link</th>
               <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
@@ -314,26 +314,34 @@ export function JobUrlList({
                   <td className="px-4 py-3">{job.company || "—"}</td>
                   <td className="px-4 py-3">{job.role || "—"}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{job.platform || "—"}</td>
-                  <td className="max-w-[18rem] px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">{job.finderName || "—"}</td>
+                  <td className="px-4 py-3">{job.stackName || "—"}</td>
+                  <td className="px-4 py-3">
                     {job.companyApplicationLink ? (
-                      <a className="block truncate text-[#d35400]" href={job.companyApplicationLink} target="_blank" rel="noreferrer" title={job.companyApplicationLink}>
-                        {job.companyApplicationLink}
-                      </a>
+                      <HoverTip tip={copiedId === `${job.id}:application` ? "Copied" : "Copy application link"}>
+                        <button
+                          className={iconButtonClass}
+                          type="button"
+                          aria-label="Copy application link"
+                          disabled={pending}
+                          onClick={() => void copyLink(`${job.id}:application`, job.companyApplicationLink, "Could not copy this application link.")}
+                        >
+                          <CopyIcon />
+                        </button>
+                      </HoverTip>
                     ) : (
                       "—"
                     )}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{job.finderName || "—"}</td>
-                  <td className="px-4 py-3">{job.stackName || "—"}</td>
                   <td className="px-4 py-3">
                     {job.platformJobUrl ? (
-                      <HoverTip tip={copiedId === job.id ? "Copied" : "Copy platform link"}>
+                      <HoverTip tip={copiedId === `${job.id}:platform` ? "Copied" : "Copy platform link"}>
                         <button
                           className={iconButtonClass}
                           type="button"
                           aria-label="Copy platform link"
                           disabled={pending}
-                          onClick={() => void copyPlatformLink(job)}
+                          onClick={() => void copyLink(`${job.id}:platform`, job.platformJobUrl, "Could not copy this job platform link.")}
                         >
                           <CopyIcon />
                         </button>
