@@ -132,7 +132,7 @@ export function BidApplication({
   const [date, setDate] = useState(opening.day);
   const [jobIndex, setJobIndex] = useState(opening.index);
   const [jobList, setJobList] = useState(jobs);
-  const [question, setQuestion] = useState("What is your experience with Java?");
+  const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(
     "I built Java and Spring Boot services at Northstar Labs, where I worked on API design, testing, and production support.",
   );

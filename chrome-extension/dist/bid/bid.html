@@ -87,7 +87,7 @@
         <h2>Questions and answers</h2>
         <label>
           Question
-          <input id="question" type="text" value="What is your experience with Java?" />
+          <input id="question" type="text" />
         </label>
         <button id="answer-generate" type="button">Generate answer</button>
         <p id="answer-error" class="error" hidden></p>
@@ -100,14 +100,16 @@
 
       <section>
         <h2>Bid result</h2>
-        <select id="status">
-          <option value="pending">Pending</option>
-          <option value="success">Success</option>
-          <option value="failed">Failed</option>
-          <option value="expired">Expired</option>
-          <option value="scheduled_interview">Scheduled interview</option>
-        </select>
-        <input id="reason" type="text" placeholder="Reason" hidden />
+        <div class="result-row">
+          <select id="status">
+            <option value="pending">Pending</option>
+            <option value="success">Success</option>
+            <option value="failed">Failed</option>
+            <option value="expired">Expired</option>
+            <option value="scheduled_interview">Scheduled interview</option>
+          </select>
+          <input id="reason" type="text" placeholder="Reason" hidden />
+        </div>
         <div class="actions">
           <button id="save" type="button">Save</button>
           <span id="save-note"></span>
