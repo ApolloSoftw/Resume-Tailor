@@ -10,7 +10,7 @@ export type ActivityRow = {
   detail: string;
 };
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 export function ActivityHistory({ rows }: { rows: ActivityRow[] }) {
   const [page, setPage] = useState(1);
