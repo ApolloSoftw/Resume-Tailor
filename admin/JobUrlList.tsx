@@ -286,7 +286,7 @@ export function JobUrlList({
       ) : null}
 
       <div className="mt-8 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
-        <table className="w-full min-w-[64rem] text-left text-sm">
+        <table className="w-full min-w-[58rem] text-left text-sm">
           <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-4 py-3 font-medium">Added</th>
@@ -295,15 +295,14 @@ export function JobUrlList({
               <th className="px-4 py-3 font-medium">Platform</th>
               <th className="px-4 py-3 font-medium">Who</th>
               <th className="px-4 py-3 font-medium">Stack</th>
-              <th className="px-4 py-3 font-medium">Application link</th>
-              <th className="px-4 py-3 font-medium">Platform link</th>
+              <th className="px-4 py-3 font-medium">Links</th>
               <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={9}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={8}>
                   {items.length === 0 ? "No job URLs saved yet." : "No job URLs match this search."}
                 </td>
               </tr>
@@ -317,35 +316,35 @@ export function JobUrlList({
                   <td className="px-4 py-3 whitespace-nowrap">{job.finderName || "—"}</td>
                   <td className="px-4 py-3">{job.stackName || "—"}</td>
                   <td className="px-4 py-3">
-                    {job.companyApplicationLink ? (
-                      <HoverTip tip={copiedId === `${job.id}:application` ? "Copied" : "Copy application link"}>
-                        <button
-                          className={iconButtonClass}
-                          type="button"
-                          aria-label="Copy application link"
-                          disabled={pending}
-                          onClick={() => void copyLink(`${job.id}:application`, job.companyApplicationLink, "Could not copy this application link.")}
-                        >
-                          <CopyIcon />
-                        </button>
-                      </HoverTip>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {job.platformJobUrl ? (
-                      <HoverTip tip={copiedId === `${job.id}:platform` ? "Copied" : "Copy platform link"}>
-                        <button
-                          className={iconButtonClass}
-                          type="button"
-                          aria-label="Copy platform link"
-                          disabled={pending}
-                          onClick={() => void copyLink(`${job.id}:platform`, job.platformJobUrl, "Could not copy this job platform link.")}
-                        >
-                          <CopyIcon />
-                        </button>
-                      </HoverTip>
+                    {job.companyApplicationLink || job.platformJobUrl ? (
+                      <div className="flex gap-2">
+                        {job.companyApplicationLink ? (
+                          <HoverTip tip={copiedId === `${job.id}:application` ? "Copied" : "Copy application link"}>
+                            <button
+                              className={iconButtonClass}
+                              type="button"
+                              aria-label="Copy application link"
+                              disabled={pending}
+                              onClick={() => void copyLink(`${job.id}:application`, job.companyApplicationLink, "Could not copy this application link.")}
+                            >
+                              <CopyIcon />
+                            </button>
+                          </HoverTip>
+                        ) : null}
+                        {job.platformJobUrl ? (
+                          <HoverTip tip={copiedId === `${job.id}:platform` ? "Copied" : "Copy platform link"}>
+                            <button
+                              className={iconButtonClass}
+                              type="button"
+                              aria-label="Copy platform link"
+                              disabled={pending}
+                              onClick={() => void copyLink(`${job.id}:platform`, job.platformJobUrl, "Could not copy this job platform link.")}
+                            >
+                              <CopyIcon />
+                            </button>
+                          </HoverTip>
+                        ) : null}
+                      </div>
                     ) : (
                       "—"
                     )}
