@@ -48,13 +48,70 @@ function initials(name) {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function missingName(value) {
+  const text = (value || "").trim();
+  return !text || text === "—" || text === "Untitled job";
+}
+
+function markManual(element, manual) {
+  element.parentElement?.classList.toggle("manual", manual);
+}
+
+function manualInput(element, placeholder, apply) {
+  element.replaceChildren();
+  element.title = "";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = placeholder;
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") event.preventDefault();
+  });
+  input.addEventListener("input", () => {
+    if (result) apply(input.value);
+  });
+  element.append(input);
+  markManual(element, true);
+}
+
+function employerLinkValue(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    const platform = ["linkedin.com", "jobright.ai", "indeed.com", "glassdoor.com", "ziprecruiter.com", "dice.com"].some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
+    if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || platform) return "";
+    return trimmed;
+  } catch {
+    return "";
+  }
+}
+
 function renderResult(data) {
   result = data;
   show(duplicateNote, Boolean(data?.duplicate));
-  setText(fields.company, data?.company);
-  setText(fields.role, data?.role || data?.title);
+  if (data && missingName(data.company)) {
+    manualInput(fields.company, "Company name", (value) => {
+      result.company = value.trim();
+    });
+  } else {
+    markManual(fields.company, false);
+    setText(fields.company, data?.company);
+  }
+  if (data && missingName(data.role || data.title)) {
+    manualInput(fields.role, "Role", (value) => {
+      result.role = value.trim();
+      result.title = result.role;
+    });
+  } else {
+    markManual(fields.role, false);
+    setText(fields.role, data?.role || data?.title);
+  }
   fields.application.replaceChildren();
   if (data?.originalUrl) {
+    markManual(fields.application, false);
     const link = document.createElement("a");
     link.href = data.originalUrl;
     link.target = "_blank";
@@ -62,7 +119,12 @@ function renderResult(data) {
     link.title = data.originalUrl;
     link.textContent = data.originalUrl;
     fields.application.append(link);
+  } else if (data) {
+    manualInput(fields.application, "https://company.com/jobs/123", (value) => {
+      result.originalUrl = employerLinkValue(value);
+    });
   } else {
+    markManual(fields.application, false);
     fields.application.textContent = "—";
     fields.application.title = "";
   }
@@ -311,7 +373,15 @@ function detectSelectedJob() {
     const detail = document.querySelector(
       ".jobs-search__job-details, .jobs-details__main-content, .scaffold-layout__detail, .jobs-details",
     );
-    if (!detail) return { company: jsonNearJob("companyName"), role: jsonNearJob("title") };
+    const companyName = (value) => {
+      const text = firstLine(value);
+      if (!text || /,/.test(text) || /\b(remote|hybrid|on-?site|united states|usa)\b/i.test(text)) return "";
+      return text;
+    };
+    if (!detail) {
+      const link = [...document.querySelectorAll("a[href*='/company/']")].find((anchor) => companyName(anchor.innerText));
+      return { company: companyName(link?.innerText) || companyName(jsonNearJob("companyName")), role: jsonNearJob("title") };
+    }
     const roleNode = detail.querySelector(
       ".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__title",
     );
@@ -328,13 +398,14 @@ function detectSelectedJob() {
       const link = [...detail.querySelectorAll("a[href*='/company/']")].find((anchor) => firstLine(anchor.innerText));
       company = firstLine(link?.innerText);
     }
+    company = companyName(company);
     if (!company) {
       const primary = detail.querySelector(
-        ".job-details-jobs-unified-top-card__primary-description-container, .jobs-unified-top-card__primary-description",
+        ".job-details-jobs-unified-top-card__primary-description-container, .jobs-unified-top-card__primary-description, .job-details-jobs-unified-top-card__tertiary-description",
       );
-      company = firstLine(primary?.innerText);
+      company = companyName(primary?.innerText);
     }
-    return { company: company || jsonNearJob("companyName"), role: role || jsonNearJob("title") };
+    return { company: company || companyName(jsonNearJob("companyName")), role: role || jsonNearJob("title") };
   };
   const facts = linkedin
     ? linkedinFacts()

@@ -80,12 +80,22 @@ export async function POST(request: Request) {
       platformKey: fromPlatform ? platformLink : "",
     });
 
+    const companyName = body.company?.trim().slice(0, 200) || "";
+    const roleName = (body.role?.trim() || body.title?.trim() || "").slice(0, 200);
+    const savedRole = roleName === "Untitled job" ? "" : roleName;
     let jobUrl = alreadySaved;
-    if (jobUrl && skill && jobUrl.stack !== skill.id) {
-      jobUrl = await prisma.jobUrl.update({
-        where: { id: jobUrl.id },
-        data: { stack: skill.id },
-      });
+    if (jobUrl) {
+      const filled: { company?: string; role?: string; companyApplicationLink?: string; stack?: string } = {};
+      if (!jobUrl.company.trim() && companyName) filled.company = companyName;
+      if (!jobUrl.role.trim() && savedRole) filled.role = savedRole;
+      if (!jobUrl.companyApplicationLink.trim() && savedOriginal) filled.companyApplicationLink = savedOriginal;
+      if (skill && jobUrl.stack !== skill.id) filled.stack = skill.id;
+      if (Object.keys(filled).length > 0) {
+        jobUrl = await prisma.jobUrl.update({ where: { id: jobUrl.id }, data: filled });
+        if (filled.company || filled.companyApplicationLink) {
+          await rememberBoardFromEmployerUrl(jobUrl.company, jobUrl.companyApplicationLink).catch(() => undefined);
+        }
+      }
     }
     if (!jobUrl) {
       const owner =
@@ -96,8 +106,8 @@ export async function POST(request: Request) {
         data: {
           platform: savedPlatform,
           companyApplicationLink: savedOriginal,
-          company: body.company?.trim() || "",
-          role: body.role?.trim() || body.title?.trim() || "",
+          company: companyName,
+          role: savedRole,
           jobPlatformLink: platformLink,
           stack: skill?.id ?? "",
           remote: body.remote?.trim() || "",

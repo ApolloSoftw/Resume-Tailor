@@ -118,24 +118,68 @@ async function directJob(target) {
   }
   const csrf = await linkedinCsrf();
   if (!csrf) return null;
-  const endpoints = [
-    `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encodeURIComponent(target.id)}`,
-    `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encodeURIComponent(target.id)}?decorationId=com.linkedin.voyager.deco.jobs.web.shared.WebFullJobPosting-65`,
-  ];
-  for (const endpoint of endpoints) {
+  const payload = await linkedinPayload(target.id, csrf, async (endpoint, token) => {
     const response = await fetch(endpoint, {
       credentials: "include",
-      headers: {
-        accept: "application/vnd.linkedin.normalized+json+2.1",
-        "csrf-token": csrf,
-        "x-restli-protocol-version": "2.0.0",
-        "x-li-lang": "en_US",
-      },
+      headers: linkedinHeaders(token),
     });
-    const payload = await readJsonResponse(response);
-    if (payload) return { source: "linkedin", payload };
+    return readJsonResponse(response);
+  });
+  return payload ? { source: "linkedin", payload } : null;
+}
+
+function linkedinHeaders(token) {
+  return {
+    accept: "application/vnd.linkedin.normalized+json+2.1",
+    "csrf-token": token,
+    "x-restli-protocol-version": "2.0.0",
+    "x-li-lang": "en_US",
+  };
+}
+
+function linkedinEndpoints(id) {
+  const encoded = encodeURIComponent(id);
+  return [
+    `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encoded}?decorationId=com.linkedin.voyager.deco.jobs.web.shared.WebFullJobPosting-65`,
+    `https://www.linkedin.com/voyager/api/jobs/dash/jobPostings/${encoded}`,
+    `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encoded}`,
+  ];
+}
+
+function linkedinCompanyScore(payload) {
+  let text = "";
+  try {
+    text = JSON.stringify(payload);
+  } catch {
+    return 0;
   }
-  return null;
+  if (!text) return 0;
+  let score = 1;
+  if (/"companyName"\s*:\s*"(?!urn:)[^"\\]{2,}"/.test(text)) score += 5;
+  if (/"localizedName"\s*:\s*"(?!urn:)[^"\\]{2,}"/.test(text) && /company/i.test(text)) score += 4;
+  if (/fsd_company:|fs_normalized_company:|fs_miniCompany:/.test(text)) score += 2;
+  return score;
+}
+
+async function linkedinPayload(id, csrf, read) {
+  let best = null;
+  let bestScore = 0;
+  for (const endpoint of linkedinEndpoints(id)) {
+    let payload = null;
+    try {
+      payload = await read(endpoint, csrf);
+    } catch {
+      payload = null;
+    }
+    if (!payload) continue;
+    const score = linkedinCompanyScore(payload);
+    if (!best || score > bestScore) {
+      best = payload;
+      bestScore = score;
+    }
+    if (score >= 5) break;
+  }
+  return best;
 }
 
 async function fetchSignedInInPage(source, id, csrf) {
@@ -158,10 +202,14 @@ async function fetchSignedInInPage(source, id, csrf) {
     }
     const token = (csrf || (document.cookie.match(/(?:^|;\s*)JSESSIONID="?([^";]+)/) || [])[1] || "").replace(/^"|"$/g, "");
     if (!token) return null;
+    const encoded = encodeURIComponent(id);
     const endpoints = [
-      `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encodeURIComponent(id)}`,
-      `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encodeURIComponent(id)}?decorationId=com.linkedin.voyager.deco.jobs.web.shared.WebFullJobPosting-65`,
+      `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encoded}?decorationId=com.linkedin.voyager.deco.jobs.web.shared.WebFullJobPosting-65`,
+      `https://www.linkedin.com/voyager/api/jobs/dash/jobPostings/${encoded}`,
+      `https://www.linkedin.com/voyager/api/jobs/jobPostings/${encoded}`,
     ];
+    let best = null;
+    let bestScore = 0;
     for (const endpoint of endpoints) {
       const response = await fetch(endpoint, {
         credentials: "include",
@@ -173,9 +221,24 @@ async function fetchSignedInInPage(source, id, csrf) {
         },
       });
       const job = await read(response);
-      if (job) return job;
+      if (!job?.payload) continue;
+      let text = "";
+      try {
+        text = JSON.stringify(job.payload);
+      } catch {
+        text = "";
+      }
+      let score = text ? 1 : 0;
+      if (/"companyName"\s*:\s*"(?!urn:)[^"\\]{2,}"/.test(text)) score += 5;
+      if (/"localizedName"\s*:\s*"(?!urn:)[^"\\]{2,}"/.test(text) && /company/i.test(text)) score += 4;
+      if (/fsd_company:|fs_normalized_company:|fs_miniCompany:/.test(text)) score += 2;
+      if (!best || score > bestScore) {
+        best = job;
+        bestScore = score;
+      }
+      if (score >= 5) break;
     }
-    return null;
+    return best;
   } catch {
     return null;
   }

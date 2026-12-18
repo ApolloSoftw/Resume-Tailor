@@ -136,6 +136,8 @@ export function JobCheckPage({ userName }: { userName: string }) {
   const [retrying, setRetrying] = useState(false);
   const [manualUrl, setManualUrl] = useState("");
   const [manualError, setManualError] = useState("");
+  const [manualCompany, setManualCompany] = useState<string | null>(null);
+  const [manualRole, setManualRole] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openingSheet, setOpeningSheet] = useState(false);
   const [sheetOpenError, setSheetOpenError] = useState("");
@@ -152,6 +154,8 @@ export function JobCheckPage({ userName }: { userName: string }) {
     setNeedsRetry(false);
     setManualUrl("");
     setManualError("");
+    setManualCompany(null);
+    setManualRole(null);
     setChecking(true);
     setResult(null);
 
@@ -172,12 +176,24 @@ export function JobCheckPage({ userName }: { userName: string }) {
         return;
       }
       if (data.notice && !data.duplicate) setError(data.notice);
+      setManualCompany(missingName(data.company) ? "" : null);
+      setManualRole(missingName(data.role || data.title) ? "" : null);
       setResult(data);
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setChecking(false);
     }
+  }
+
+  function setManualField(field: "company" | "role", value: string) {
+    if (field === "company") setManualCompany(value);
+    else setManualRole(value);
+    setResult((current) => {
+      if (!current) return current;
+      if (field === "role") return { ...current, role: value, title: value };
+      return { ...current, company: value };
+    });
   }
 
   function chooseEmployer(next: string) {
@@ -454,6 +470,36 @@ export function JobCheckPage({ userName }: { userName: string }) {
           ) : null}
 
           <dl className="mt-6 divide-y divide-[#e6dfd4] border-t border-[#e6dfd4]">
+            <ResultRow icon={<BuildingIcon />} label="Company">
+              {manualCompany !== null ? (
+                <ManualInput
+                  id="manual-company"
+                  label="Company name"
+                  placeholder="Company name"
+                  value={manualCompany}
+                  onChange={(value) => setManualField("company", value)}
+                />
+              ) : result?.company ? (
+                <span className="text-sm">{result.company}</span>
+              ) : (
+                <EmptyValue />
+              )}
+            </ResultRow>
+            <ResultRow icon={<RoleIcon />} label="Role">
+              {manualRole !== null ? (
+                <ManualInput
+                  id="manual-role"
+                  label="Role"
+                  placeholder="Role"
+                  value={manualRole}
+                  onChange={(value) => setManualField("role", value)}
+                />
+              ) : result?.role || result?.title ? (
+                <span className="text-sm">{result.role || result.title}</span>
+              ) : (
+                <EmptyValue />
+              )}
+            </ResultRow>
             <ResultRow icon={<LinkIcon />} label="Company application link">
               {result?.originalUrl ? (
                 <a
@@ -464,10 +510,10 @@ export function JobCheckPage({ userName }: { userName: string }) {
                 >
                   {result.originalUrl}
                 </a>
-              ) : (
+              ) : result ? null : (
                 <EmptyValue />
               )}
-              {result?.reviewRequired ? (
+              {result && (result.reviewRequired || !result.originalUrl || manualUrl) ? (
                 <div className="mt-3 rounded-lg border border-[#e3dcd2] bg-[#f6f1e8] p-3">
                   <p className="text-sm text-[#3f4a55]">
                     {result.reviewReason || "Choose or paste the employer application link."}
@@ -506,6 +552,9 @@ export function JobCheckPage({ userName }: { userName: string }) {
                     placeholder="https://boards.greenhouse.io/company/jobs/123"
                     value={manualUrl}
                     onChange={(event) => onManualLink(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
                   />
                   {manualError ? <p className="mt-2 text-sm text-red-700">{manualError}</p> : null}
                 </div>
@@ -546,6 +595,39 @@ export function JobCheckPage({ userName }: { userName: string }) {
   );
 }
 
+function missingName(value: string | undefined) {
+  const text = value?.trim() ?? "";
+  return !text || text === "—" || text === "Untitled job";
+}
+
+function ManualInput({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <input
+      id={id}
+      aria-label={label}
+      className="w-full max-w-md rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm outline-none focus:border-[#e87722]"
+      placeholder={placeholder}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
+  );
+}
+
 function EmptyValue() {
   return <span className="text-sm text-[#6d7b8a]">—</span>;
 }
@@ -569,6 +651,25 @@ function ResultRow({
       </dt>
       <dd className="min-w-0 text-[#1c2740]">{children}</dd>
     </div>
+  );
+}
+
+function BuildingIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M6 20V6.5A1.5 1.5 0 0 1 7.5 5h9A1.5 1.5 0 0 1 18 6.5V20" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M10 9h.01M14 9h.01M10 13h.01M14 13h.01M11 20v-3h2v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function RoleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
   );
 }
 

@@ -193,7 +193,7 @@ function jobrightFromShare(payload: unknown): PlatformJob | null {
   return blankPlatform({
     applyLinks: employerLinksFromJob(job),
     title,
-    company: textOf(company?.companyName),
+    company: textOf(company?.companyName) || cleanCompanyName(textOf(job.companyName)),
     companyWebsite: textOf(company?.companyURL),
     location: textOf(job.jobLocation),
     text,
@@ -356,7 +356,10 @@ export function parseLinkedInPosting(html: string) {
     firstLinkedInField(html, [
       /topcard__org-name-link[^>]*>([\s\S]*?)<\/a>/i,
       /topcard__flavor--black-link[^>]*>([\s\S]*?)<\/a>/i,
-    ]) || linkedinJsonField(html, "companyName");
+    ]) ||
+    linkedinJsonField(html, "companyName") ||
+    html.match(/<title[^>]*>([^<]{2,80}?)\s+hiring\s+/i)?.[1]?.trim() ||
+    "";
   return {
     title,
     company,
@@ -431,21 +434,83 @@ function descriptionText(record: Record<string, unknown>) {
   return textOf(nested?.text) || textOf(nested?.attributedText);
 }
 
+function cleanCompanyName(value: string) {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text || text.length > 120 || /^urn:/i.test(text) || /^https?:\/\//i.test(text)) return "";
+  if (/^(linkedin|jobright|indeed|jobs?|search|apply|easy apply|promoted|careers?)$/i.test(text)) return "";
+  return text;
+}
+
+function namedCompany(record: Record<string, unknown> | null) {
+  if (!record) return "";
+  for (const key of ["companyName", "localizedName", "name"]) {
+    const found = cleanCompanyName(textOf(record[key]));
+    if (found) return found;
+  }
+  return "";
+}
+
+function companyUrns(value: unknown, urns: string[], depth = 0) {
+  if (depth > 6 || urns.length > 24) return;
+  if (typeof value === "string") {
+    if (/^urn:/i.test(value) && /company/i.test(value)) urns.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) companyUrns(item, urns, depth + 1);
+    return;
+  }
+  const record = asRecord(value);
+  if (!record) return;
+  for (const [key, child] of Object.entries(record)) {
+    if (key === "$type" || key === "$recipeTypes") continue;
+    if (/company/i.test(key) || key.startsWith("*")) companyUrns(child, urns, depth + 1);
+  }
+}
+
+function companyFromDetails(value: unknown, depth = 0, key = ""): string {
+  if (depth > 6) return "";
+  const record = asRecord(value);
+  if (!record) return "";
+  const explicit = cleanCompanyName(textOf(record.companyName) || textOf(record.localizedName));
+  if (explicit) return explicit;
+  const typed = /company/i.test(`${textOf(record.$type)} ${textOf(record.entityUrn)} ${key}`);
+  const named = cleanCompanyName(textOf(record.name));
+  if (named && typed) return named;
+  for (const [childKey, child] of Object.entries(record)) {
+    const found = companyFromDetails(child, depth + 1, childKey);
+    if (found) return found;
+  }
+  return "";
+}
+
 function companyFromRecords(records: Record<string, unknown>[], job: Record<string, unknown>) {
-  const details = asRecord(job.companyDetails);
-  const named = [
-    textOf(details?.companyName),
-    textOf(asRecord(details?.companyResolutionResult)?.name),
-    textOf(asRecord(details?.company)?.name),
-    textOf(asRecord(details?.jobCompany)?.companyName),
-  ].find(Boolean);
-  if (named) return named;
-  const company = records.find((item) => {
-    const type = textOf(item.$type);
-    const name = textOf(item.name) || textOf(item.companyName);
-    return Boolean(name) && /company/i.test(type) && !/school|university/i.test(type);
-  });
-  return textOf(company?.name) || textOf(company?.companyName);
+  const nested = companyFromDetails(job.companyDetails) || cleanCompanyName(textOf(job.companyName));
+  if (nested) return nested;
+
+  const urns: string[] = [];
+  companyUrns(job.companyDetails, urns);
+  companyUrns(job["*companyDetails"], urns);
+  companyUrns(job.company, urns);
+  companyUrns(job["*company"], urns);
+  const wanted = new Set(urns);
+  const wantedIds = new Set(urns.map((urn) => urn.match(/company:(\d+)/i)?.[1] || "").filter(Boolean));
+  for (const record of records) {
+    const urn = textOf(record.entityUrn);
+    const id = urn.match(/company:(\d+)/i)?.[1] || "";
+    if (!urn || (!wanted.has(urn) && !(id && wantedIds.has(id)))) continue;
+    const named = namedCompany(record);
+    if (named) return named;
+  }
+
+  if (wanted.size === 0) {
+    const companies = records.filter((item) => {
+      const type = textOf(item.$type);
+      return /company/i.test(type) && !/school|university/i.test(type) && namedCompany(item);
+    });
+    if (companies.length === 1) return namedCompany(companies[0]);
+  }
+  return "";
 }
 
 function applyLinksFrom(records: Record<string, unknown>[]) {

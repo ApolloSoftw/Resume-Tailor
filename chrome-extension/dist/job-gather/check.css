@@ -170,6 +170,12 @@ dl div {
   border-bottom: 1px solid #e5e5e5;
 }
 
+dl div.manual {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 0;
+}
+
 dt {
   font-weight: 700;
   white-space: nowrap;
