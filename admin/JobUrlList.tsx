@@ -46,7 +46,7 @@ const emptyDraft: Draft = {
   jobPostedDate: "",
 };
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const bordered =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
