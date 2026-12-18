@@ -28,6 +28,7 @@ export default async function Page() {
         phone: profile.phone,
         enabled: profile.enabled,
         addedAt: new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/New_York",
           month: "short",
           day: "numeric",
           year: "numeric",

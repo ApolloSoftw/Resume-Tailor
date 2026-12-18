@@ -1,6 +1,7 @@
 "use client";
 
 import { CopyIcon, HoverTip, IconAction, iconButtonClass, PencilIcon, TrashIcon } from "@/admin/icon-actions";
+import { newYorkDateKey } from "@/lib/new-york-day";
 import { useMemo, useState } from "react";
 
 export type JobUrlItem = {
@@ -73,27 +74,32 @@ function draftFromJob(job: JobUrlItem): Draft {
 function formatAdded(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function addedDateKey(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  return newYorkDateKey(date);
 }
 
 export function JobUrlList({
   jobs,
   skills,
+  today,
 }: {
   jobs: JobUrlItem[];
   skills: SkillOption[];
+  today: string;
 }) {
   const [items, setItems] = useState(jobs);
   const [query, setQuery] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(today);
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -219,16 +225,6 @@ export function JobUrlList({
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <input
-          className={`${fieldClass} max-w-md`}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(1);
-          }}
-          placeholder="Search company, role, seeker, or link"
-          aria-label="Search job URLs"
-        />
         <label className="flex items-center gap-2 text-sm text-[#3f4a55]">
           Date
           <input
@@ -242,6 +238,28 @@ export function JobUrlList({
             }}
           />
         </label>
+        <input
+          className={`${fieldClass} max-w-md`}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
+          placeholder="Search company, role, seeker, or link"
+          aria-label="Search job URLs"
+        />
+        {date && date !== today ? (
+          <button
+            className={bordered}
+            type="button"
+            onClick={() => {
+              setDate(today);
+              setPage(1);
+            }}
+          >
+            Today
+          </button>
+        ) : null}
         {date ? (
           <button
             className={bordered}
@@ -251,7 +269,7 @@ export function JobUrlList({
               setPage(1);
             }}
           >
-            Clear date
+            All dates
           </button>
         ) : null}
       </div>
