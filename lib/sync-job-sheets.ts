@@ -38,33 +38,41 @@ async function syncJobSheet(
     needsRetry,
   });
 
-  void signer;
+  const signerAccount = await prisma.account.findUnique({
+    where: { id: signer.id },
+    include: { googleConnection: true },
+  });
+  if (!signerAccount) {
+    return savedOnly("Saved in the database. This account was not found.", "This account was not found.");
+  }
 
   const profiles = await prisma.profile.findMany({
     where: {
       enabled: true,
       deletedStatus: false,
-      accountHolds: { some: {} },
+      accountHolds: { some: { accountId: signer.id } },
     },
     orderBy: { name: "asc" },
     include: {
       techSkills: { select: { techSkillId: true } },
       accountHolds: {
         orderBy: { createdAt: "asc" },
-        include: { account: { include: { googleConnection: true } } },
+        include: { account: { select: { permission: true } } },
       },
     },
   });
-  const heldProfiles = profiles.filter((profile) => capableHolds(profile.accountHolds).length > 0);
+  const heldProfiles = profiles.filter((profile) =>
+    capableHolds(profile.accountHolds).some((hold) => hold.accountId === signer.id),
+  );
   const matches = job.stack
     ? heldProfiles.filter((profile) => profile.techSkills.some((skill) => skill.techSkillId === job.stack))
     : [];
   if (heldProfiles.length === 0) {
-    return savedOnly("Saved in the database. No enabled profile is assigned to an account.");
+    return savedOnly("Saved in the database. This account holds no enabled profile.");
   }
   if (matches.length === 0) {
     return savedOnly(
-      "Saved in the database. No enabled profile assigned to an account matched this job's tech stack.",
+      "Saved in the database. No enabled profile held by this account matched this job's tech stack.",
     );
   }
 
@@ -95,7 +103,7 @@ async function syncJobSheet(
       where: { jobUrlId_profileId: { jobUrlId, profileId: profile.id } },
     });
     if (existing?.status !== "synced") {
-      const drive = await adminDrive(sheetAccount(profile.accountHolds), drives);
+      const drive = await adminDrive(signerAccount, drives);
       if ("error" in drive) {
         failures.push(`${profile.name}: ${drive.error}`);
         continue;
@@ -166,27 +174,6 @@ async function syncJobSheet(
     sheetError,
     needsRetry: failures.length > 0,
   };
-}
-
-function sheetAccount(
-  holds: {
-    createdAt: Date;
-    account: {
-      id: string;
-      email: string;
-      permission: unknown;
-      driveFolderId: string;
-      googleConnection: { folderId: string; refreshTokenEncrypted: string } | null;
-    };
-  }[],
-) {
-  const capable = capableHolds(holds);
-  const ready = capable.find((hold) => {
-    const connection = hold.account.googleConnection;
-    const folderId = hold.account.driveFolderId || connection?.folderId || "";
-    return Boolean(connection && folderId);
-  });
-  return (ready ?? capable[0])?.account;
 }
 
 function adminDrive(
