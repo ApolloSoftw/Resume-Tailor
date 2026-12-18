@@ -35,6 +35,6 @@ export function presentMember(account: {
     password: account.password,
     approved: account.approved,
     permission,
-    profileCount: permission.includes("admin") ? account._count.profiles : 0,
+    profileCount: permission.length > 0 ? account._count.profiles : 0,
   };
 }

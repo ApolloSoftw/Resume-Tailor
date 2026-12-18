@@ -25,7 +25,7 @@ export async function PATCH(
         data: { permission },
         include: { googleConnection: { select: { email: true } } },
       });
-      if (!permission.includes("admin")) {
+      if (permission.length === 0) {
         await tx.accountProfile.deleteMany({ where: { accountId: id } });
       }
       return updated;

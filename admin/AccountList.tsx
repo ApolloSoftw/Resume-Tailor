@@ -308,7 +308,7 @@ export function AccountList({ accounts }: { accounts: AccountItem[] }) {
                   <IconAction tip="Google Drive" onClick={() => void openDrive(account)}>
                     <DriveIcon />
                   </IconAction>
-                  {account.permission.includes("admin") ? (
+                  {account.permission.length > 0 ? (
                     <IconAction tip="Arrange profiles" onClick={() => void openArrange(account)}>
                       <ProfilesIcon />
                     </IconAction>

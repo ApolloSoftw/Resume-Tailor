@@ -1,4 +1,4 @@
-import { profileHeldByAdmin } from "@/lib/profile-admin";
+import { profileHeldByAccount } from "@/lib/profile-admin";
 import { tailoredResumeFile } from "@/lib/resume-file";
 import { contentDisposition } from "@/lib/resume-pdf";
 import { prisma } from "@/lib/prisma";
@@ -18,13 +18,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     include: {
       profile: {
         include: {
-          accountHold: { select: { account: { select: { permission: true } } } },
+          accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
           resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
         },
       },
     },
   });
-  if (!bid || !profileHeldByAdmin(bid.profile)) {
+  if (!bid || !profileHeldByAccount(bid.profile, auth.id)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
 

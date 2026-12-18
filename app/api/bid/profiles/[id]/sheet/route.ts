@@ -1,3 +1,4 @@
+import { profileHeldByAccount } from "@/lib/profile-admin";
 import { urlSheetForProfile } from "@/lib/profile-sheet";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -17,7 +18,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
     },
   });
-  if (!profile) {
+  if (!profile || !profileHeldByAccount(profile, auth.id)) {
     return NextResponse.json({ error: "That profile was not found." }, { status: 404 });
   }
 

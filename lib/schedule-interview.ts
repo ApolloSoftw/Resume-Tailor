@@ -1,6 +1,6 @@
 import { recordActivity } from "@/lib/activity";
 import { DriveActionError, uploadResumePdf } from "@/lib/google-resume-style";
-import { isAdminPermission } from "@/lib/profile-admin";
+import { canHoldProfiles } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { tailoredResumeFile } from "@/lib/resume-file";
 
@@ -30,8 +30,8 @@ export async function publishInterviewResume(
   }
 
   const holder = bid.profile.accountHold?.account;
-  if (!holder || !isAdminPermission(holder.permission)) {
-    return { error: "This profile is not assigned to an admin.", status: 400 as const };
+  if (!holder || !canHoldProfiles(holder.permission)) {
+    return { error: "This profile is not assigned to an account.", status: 400 as const };
   }
 
   const file = await tailoredResumeFile({

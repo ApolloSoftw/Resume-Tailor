@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const sheets = await urlSheetsForJobGather(techSkillId);
+  const sheets = await urlSheetsForJobGather(techSkillId, auth.id);
   if (sheets.length === 0) {
     return NextResponse.json(
       {
