@@ -33,7 +33,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       profile: {
         include: {
           accountHold: { select: { account: { select: { permission: true } } } },
-          resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
+          coverLetterStyle: { select: { driveFileId: true, googleConnectionId: true } },
         },
       },
     },
@@ -44,8 +44,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
   const file = await tailoredCoverLetterFile({
     coverLetterJson: bid.coverLetterJson,
-    styleConnectionId: bid.profile.resumeStyle?.googleConnectionId ?? "",
-    styleFileId: bid.profile.resumeStyle?.driveFileId ?? "",
+    styleConnectionId: bid.profile.coverLetterStyle?.googleConnectionId ?? "",
+    styleFileId: bid.profile.coverLetterStyle?.driveFileId ?? "",
     profile: {
       name: bid.profile.name,
       email: bid.profile.email,

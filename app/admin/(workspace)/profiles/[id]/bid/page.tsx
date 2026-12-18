@@ -7,11 +7,12 @@ import { redirect } from "next/navigation";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [profile, styles] = await Promise.all([
+  const [profile, styles, coverLetterStyles] = await Promise.all([
     prisma.profile.findUnique({
       where: { id },
       include: {
         resumeStyle: { select: { id: true, name: true } },
+        coverLetterStyle: { select: { id: true, name: true } },
         jobProfiles: {
           orderBy: { bidDate: "desc" },
           include: {
@@ -23,6 +24,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       },
     }),
     prisma.resumeStyle.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, driveFileId: true, updatedAt: true },
+    }),
+    prisma.coverLetterStyle.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, driveFileId: true, updatedAt: true },
     }),
@@ -62,10 +67,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     hasFile: style.driveFileId !== "",
     updatedAt: style.updatedAt.toISOString(),
   }));
+  const coverLetterStyleOptions: ResumeStyleOption[] = coverLetterStyles.map((style) => ({
+    id: style.id,
+    name: style.name,
+    hasFile: style.driveFileId !== "",
+    updatedAt: style.updatedAt.toISOString(),
+  }));
 
   return (
     <ProfileBid
       styles={styleOptions}
+      coverLetterStyles={coverLetterStyleOptions}
       profile={{
         id: profile.id,
         name: profile.name,
@@ -76,6 +88,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         linkedinUrl: profile.linkedinUrl,
         resumeStyleId: profile.resumeStyle?.id ?? null,
         resumeStyleName: profile.resumeStyle?.name ?? null,
+        coverLetterStyleId: profile.coverLetterStyle?.id ?? null,
+        coverLetterStyleName: profile.coverLetterStyle?.name ?? null,
         summaryPrompt: profile.summaryPrompt,
         includeSummary: profile.includeSummary,
         techSkillPrompt: profile.techSkillPrompt,

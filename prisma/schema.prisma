@@ -68,6 +68,7 @@ model CoverLetterStyle {
   googleConnectionId String   @default("") @map("google_connection_id")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+  profiles           Profile[]
 
   @@map("cover_letter_style")
 }
@@ -94,6 +95,8 @@ model Profile {
   techSkills    ProfileTechSkill[]
   resumeStyleId String?            @map("resume_style_id")
   resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
+  coverLetterStyleId String?       @map("cover_letter_style_id")
+  coverLetterStyle   CoverLetterStyle? @relation(fields: [coverLetterStyleId], references: [id], onDelete: SetNull)
   accountHold   AccountProfile?
   jobProfiles   JobProfile[]
   createdAt     DateTime   @default(now())

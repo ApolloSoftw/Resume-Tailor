@@ -43,6 +43,8 @@ export type BidProfile = {
   linkedinUrl: string;
   resumeStyleId: string | null;
   resumeStyleName: string | null;
+  coverLetterStyleId: string | null;
+  coverLetterStyleName: string | null;
   summaryPrompt: string;
   includeSummary: boolean;
   techSkillPrompt: string;
@@ -60,9 +62,11 @@ const fieldClass =
 export function ProfileBid({
   profile,
   styles,
+  coverLetterStyles,
 }: {
   profile: BidProfile;
   styles: ResumeStyleOption[];
+  coverLetterStyles: ResumeStyleOption[];
 }) {
   const [summaryPrompt, setSummaryPrompt] = useState(profile.summaryPrompt);
   const [includeSummary, setIncludeSummary] = useState(profile.includeSummary);
@@ -79,6 +83,12 @@ export function ProfileBid({
   const [styleName, setStyleName] = useState(profile.resumeStyleName);
   const [styleError, setStyleError] = useState("");
   const [savingStyle, setSavingStyle] = useState(false);
+  const [coverStyleOpen, setCoverStyleOpen] = useState(false);
+  const [coverStyleId, setCoverStyleId] = useState(profile.coverLetterStyleId);
+  const [selectedCoverStyleId, setSelectedCoverStyleId] = useState(profile.coverLetterStyleId);
+  const [coverStyleName, setCoverStyleName] = useState(profile.coverLetterStyleName);
+  const [coverStyleError, setCoverStyleError] = useState("");
+  const [savingCoverStyle, setSavingCoverStyle] = useState(false);
 
   async function save() {
     setSaving(true);
@@ -159,6 +169,42 @@ export function ProfileBid({
     }
   }
 
+  function openCoverStylePicker() {
+    setSelectedCoverStyleId(coverStyleId);
+    setCoverStyleError("");
+    setCoverStyleOpen(true);
+  }
+
+  async function saveCoverStyle() {
+    if (!selectedCoverStyleId) return;
+    setSavingCoverStyle(true);
+    setCoverStyleError("");
+    try {
+      const response = await fetch(`/api/admin/profiles/${profile.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coverLetterStyleId: selectedCoverStyleId }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        coverLetterStyleId?: string | null;
+        coverLetterStyleName?: string | null;
+      };
+      if (!response.ok) {
+        setCoverStyleError(data.error || "Could not save this cover letter style.");
+        return;
+      }
+      setCoverStyleId(data.coverLetterStyleId ?? null);
+      setSelectedCoverStyleId(data.coverLetterStyleId ?? null);
+      setCoverStyleName(data.coverLetterStyleName ?? null);
+      setCoverStyleOpen(false);
+    } catch {
+      setCoverStyleError("Network error. Please try again.");
+    } finally {
+      setSavingCoverStyle(false);
+    }
+  }
+
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -174,6 +220,11 @@ export function ProfileBid({
               <HoverTip tip="Choose a resume style">
                 <button className={bordered} type="button" onClick={openStylePicker}>
                   {styleName ? `Resume style: ${styleName}` : "Resume style"}
+                </button>
+              </HoverTip>
+              <HoverTip tip="Choose a cover letter style">
+                <button className={bordered} type="button" onClick={openCoverStylePicker}>
+                  {coverStyleName ? `Cover letter style: ${coverStyleName}` : "Cover letter style"}
                 </button>
               </HoverTip>
               <HoverTip tip="Dedicated prompts">
@@ -356,6 +407,7 @@ export function ProfileBid({
               <StylePreview
                 key={selectedStyleId ?? "none"}
                 style={styles.find((style) => style.id === selectedStyleId) ?? null}
+                previewBase="/api/admin/resume-styles"
               />
             </div>
             {styleError ? <p className="mt-3 text-sm text-red-700">{styleError}</p> : null}
@@ -375,15 +427,77 @@ export function ProfileBid({
           </div>
         </div>
       ) : null}
+      {coverStyleOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
+          onClick={() => setCoverStyleOpen(false)}
+        >
+          <div
+            className="max-h-[calc(100vh-2rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cover-letter-style-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="cover-letter-style-title" className="text-xl font-semibold">
+              Cover letter style
+            </h2>
+            <p className="mt-1 text-sm text-[#6d7b8a]">{profile.name}</p>
+            <div className="mt-5 grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
+              <div className="space-y-2">
+                {coverLetterStyles.length === 0 ? (
+                  <p className="text-sm text-[#6d7b8a]">No cover letter styles yet.</p>
+                ) : (
+                  coverLetterStyles.map((style) => (
+                    <label
+                      key={style.id}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                        selectedCoverStyleId === style.id ? "border-[#e87722]" : "border-[#e3dcd2]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cover-letter-style"
+                        checked={selectedCoverStyleId === style.id}
+                        onChange={() => setSelectedCoverStyleId(style.id)}
+                      />
+                      {style.name}
+                    </label>
+                  ))
+                )}
+              </div>
+              <StylePreview
+                key={selectedCoverStyleId ?? "none"}
+                style={coverLetterStyles.find((style) => style.id === selectedCoverStyleId) ?? null}
+                previewBase="/api/admin/cover-letter-styles"
+              />
+            </div>
+            {coverStyleError ? <p className="mt-3 text-sm text-red-700">{coverStyleError}</p> : null}
+            <div className="mt-6 flex justify-end gap-2">
+              <button className={bordered} type="button" onClick={() => setCoverStyleOpen(false)}>
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                type="button"
+                disabled={!selectedCoverStyleId || savingCoverStyle}
+                onClick={() => void saveCoverStyle()}
+              >
+                {savingCoverStyle ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 
-function StylePreview({ style }: { style: ResumeStyleOption | null }) {
+function StylePreview({ style, previewBase }: { style: ResumeStyleOption | null; previewBase: string }) {
   const [failed, setFailed] = useState(false);
   const src =
     style?.hasFile
-      ? `/api/admin/resume-styles/${style.id}/preview?v=${encodeURIComponent(style.updatedAt)}`
+      ? `${previewBase}/${style.id}/preview?v=${encodeURIComponent(style.updatedAt)}`
       : "";
 
   return (
