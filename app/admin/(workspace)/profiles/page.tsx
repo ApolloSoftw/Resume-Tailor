@@ -26,6 +26,7 @@ export default async function Page() {
         name: profile.name,
         email: profile.email,
         phone: profile.phone,
+        zipcode: profile.zipcode,
         enabled: profile.enabled,
         addedAt: new Intl.DateTimeFormat("en-US", {
           timeZone: "America/New_York",

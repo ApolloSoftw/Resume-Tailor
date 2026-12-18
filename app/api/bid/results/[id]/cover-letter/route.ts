@@ -1,6 +1,7 @@
 import { profileHeldByAccount } from "@/lib/profile-admin";
 import { tailoredCoverLetterFile } from "@/lib/resume-file";
 import { contentDisposition } from "@/lib/resume-pdf";
+import { profileAddressLine } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
@@ -15,11 +16,6 @@ function letterDate(value: Date) {
     day: "numeric",
     year: "numeric",
   }).format(value);
-}
-
-function locationLine(address: string, city: string, state: string) {
-  const place = [city, state].filter(Boolean).join(", ");
-  return [address.trim(), place].filter(Boolean).join(", ");
 }
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
@@ -50,7 +46,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       name: bid.profile.name,
       email: bid.profile.email,
       phone: bid.profile.phone,
-      location: locationLine(bid.profile.address, bid.profile.city, bid.profile.state),
+      location: profileAddressLine(
+        bid.profile.address,
+        bid.profile.city,
+        bid.profile.state,
+        bid.profile.zipcode,
+      ),
       linkedin: bid.profile.linkedinUrl,
     },
     dateLabel: letterDate(bid.bidDate),

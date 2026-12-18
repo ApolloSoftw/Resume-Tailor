@@ -20,6 +20,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     address: profile.address,
     city: profile.city,
     state: profile.state,
+    zipcode: profile.zipcode,
     linkedinUrl: profile.linkedinUrl,
     workHistory: asWorkHistory(profile.workHistory),
     education: asEducation(profile.education),

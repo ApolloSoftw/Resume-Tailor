@@ -1,6 +1,6 @@
 import { withLock } from "@/lib/async-lock";
 import { generateCoverLetter } from "@/lib/cover-letter";
-import { asEducation, asWorkHistory } from "@/lib/profile-fields";
+import { asEducation, asWorkHistory, profilePlace } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { generateTailoredResume, jobPostingText } from "@/lib/resume-generate";
 import { resumeJobLink } from "@/lib/resume-job-link";
@@ -106,7 +106,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
   let cost = bid.cost;
 
   if (!resumeJson) {
-    const location = [profile.city, profile.state].filter(Boolean).join(", ");
+    const location = profilePlace(profile.city, profile.state, profile.zipcode);
     const generated = await generateTailoredResume(
       {
         name: profile.name,
