@@ -106,7 +106,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
   let cost = bid.cost;
 
   if (!resumeJson) {
-    const location = profilePlace(profile.city, profile.state, profile.zipcode);
+    const location = profilePlace(profile.city, profile.state, "");
     const generated = await generateTailoredResume(
       {
         name: profile.name,
