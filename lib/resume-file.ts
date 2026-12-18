@@ -38,11 +38,11 @@ export async function tailoredCoverLetterFile(input: {
     return { error: "Generate a cover letter before downloading it.", status: 400 as const };
   }
   if (!input.styleFileId) {
-    return { error: "Choose a resume style for this profile.", status: 400 as const };
+    return { error: "Choose a cover letter style for this profile.", status: 400 as const };
   }
   try {
     const styleBytes = await downloadDriveFile(input.styleConnectionId, input.styleFileId);
-    if (!styleBytes) return { error: "The selected resume style could not be loaded.", status: 502 as const };
+    if (!styleBytes) return { error: "The selected cover letter style could not be loaded.", status: 502 as const };
     const built = await buildCoverLetterPdf(coverLetterJson, styleBytes, input.profile, input.dateLabel);
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;

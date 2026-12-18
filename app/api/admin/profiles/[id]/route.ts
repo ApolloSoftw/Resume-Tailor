@@ -28,6 +28,7 @@ export async function PATCH(
     education?: unknown;
     techSkillIds?: string[];
     resumeStyleId?: string | null;
+    coverLetterStyleId?: string | null;
   };
 
   if (body.deleted === true) {
@@ -84,6 +85,28 @@ export async function PATCH(
     return NextResponse.json({
       resumeStyleId: profile.resumeStyle?.id ?? null,
       resumeStyleName: profile.resumeStyle?.name ?? null,
+    });
+  }
+
+  if ("coverLetterStyleId" in body) {
+    const coverLetterStyleId = body.coverLetterStyleId;
+    if (coverLetterStyleId !== null && typeof coverLetterStyleId !== "string") {
+      return NextResponse.json({ error: "Choose one cover letter style." }, { status: 400 });
+    }
+    if (coverLetterStyleId) {
+      const style = await prisma.coverLetterStyle.findUnique({ where: { id: coverLetterStyleId } });
+      if (!style) {
+        return NextResponse.json({ error: "That cover letter style was not found." }, { status: 404 });
+      }
+    }
+    const profile = await prisma.profile.update({
+      where: { id },
+      data: { coverLetterStyleId },
+      select: { coverLetterStyle: { select: { id: true, name: true } } },
+    });
+    return NextResponse.json({
+      coverLetterStyleId: profile.coverLetterStyle?.id ?? null,
+      coverLetterStyleName: profile.coverLetterStyle?.name ?? null,
     });
   }
 
