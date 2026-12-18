@@ -9,7 +9,26 @@ export type TeamMember = {
   email: string;
   password: string;
   approved: boolean;
+  permission: string[];
+  profileCount: number;
 };
+
+const PERMISSION_LABELS: Record<string, string> = {
+  admin: "Admin",
+  "job gather": "Job gather",
+  bid: "Bid",
+};
+
+function permissionLabel(permission: string[]) {
+  const labels = permission.map((item) => PERMISSION_LABELS[item]).filter(Boolean);
+  return labels.length > 0 ? labels.join(", ") : "None";
+}
+
+function profileLabel(member: TeamMember) {
+  if (!member.permission.includes("admin")) return "Cannot hold profiles";
+  if (member.profileCount === 1) return "1 profile";
+  return `${member.profileCount} profiles`;
+}
 
 const bordered =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
@@ -195,7 +214,7 @@ export function TeamList({ members }: { members: TeamMember[] }) {
               />
             ) : (
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="grid flex-1 gap-3 sm:grid-cols-4">
+                <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <div>
                     <p className="text-xs font-medium text-[#6d7b8a]">Name</p>
                     <p className="mt-1 text-sm">{member.name}</p>
@@ -217,6 +236,14 @@ export function TeamList({ members }: { members: TeamMember[] }) {
                         {visibleId === member.id ? <EyeOffIcon /> : <EyeIcon />}
                       </button>
                     </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-[#6d7b8a]">Permission</p>
+                    <p className="mt-1 text-sm">{permissionLabel(member.permission)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-[#6d7b8a]">Profiles</p>
+                    <p className="mt-1 text-sm">{profileLabel(member)}</p>
                   </div>
                   <div>
                     <p className="text-xs font-medium text-[#6d7b8a]">Approved</p>
