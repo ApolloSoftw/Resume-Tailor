@@ -18,13 +18,28 @@ async function loadSession() {
   };
 }
 
+function sessionRole(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const data = JSON.parse(atob(payload));
+    return data.role === "BID" ? "BID" : "JOB_GATHER";
+  } catch {
+    return "JOB_GATHER";
+  }
+}
+
+function homePath(token) {
+  if (!token) return "login.html";
+  return sessionRole(token) === "BID" ? "bid.html" : "check.html";
+}
+
 async function saveSession(session) {
   await chrome.storage.local.set({
     server: session.server,
     token: session.token,
   });
   await chrome.sidePanel.setOptions({
-    path: session.token ? "check.html" : "login.html",
+    path: homePath(session.token),
     enabled: true,
   });
 }

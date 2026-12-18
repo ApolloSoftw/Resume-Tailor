@@ -487,6 +487,10 @@ loadSession().then(async (stored) => {
     location.replace("login.html");
     return;
   }
+  if (sessionRole(session.token) === "BID") {
+    location.replace("bid.html");
+    return;
+  }
   await chrome.sidePanel.setOptions({ path: "check.html", enabled: true });
   const name = sessionName(session.token);
   avatar.textContent = initials(name);
