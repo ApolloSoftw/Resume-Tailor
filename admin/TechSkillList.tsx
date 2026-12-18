@@ -1,5 +1,6 @@
 "use client";
 
+import { PROMPT_LIMIT } from "@/lib/profile-fields";
 import { useState } from "react";
 
 export type TechSkillItem = {
@@ -258,7 +259,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
           onClick={() => setPromptSkill(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-lg"
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-white p-6 shadow-lg"
             role="dialog"
             aria-modal="true"
             aria-labelledby="basic-prompt-title"
@@ -269,13 +270,16 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
             </h2>
             <p className="mt-1 text-sm text-[#6d7b8a]">{promptSkill.name}</p>
             <textarea
-              className="mt-5 w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
-              rows={8}
+              className="mt-5 min-h-72 w-full flex-1 resize-y rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
+              rows={16}
               value={promptDraft}
               aria-label="Basic prompt"
               autoFocus
               onChange={(event) => setPromptDraft(event.target.value)}
             />
+            <p className="mt-2 text-sm text-[#6d7b8a]">
+              {promptDraft.length} / {PROMPT_LIMIT}
+            </p>
             {promptError ? <p className="mt-3 text-sm text-red-700">{promptError}</p> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button className={bordered} type="button" onClick={() => setPromptSkill(null)}>
