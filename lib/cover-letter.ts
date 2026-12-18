@@ -97,6 +97,7 @@ export async function generateCoverLetter(input: {
     "Write a concise cover letter for this job using only the resume.",
     "Return JSON with keys: company, role, greeting, paragraphs, closing.",
     "paragraphs is an array of 3 or 4 short first-person paragraphs.",
+    "closing is the complimentary close only, such as Sincerely, and does not include the candidate name.",
     "Emphasize experience from the resume that matches the job. Do not claim work the resume does not support.",
     "",
     `Company: ${input.company || "Unknown"}`,

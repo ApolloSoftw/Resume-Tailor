@@ -1,7 +1,7 @@
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { tailoredCoverLetterFile } from "@/lib/resume-file";
 import { contentDisposition } from "@/lib/resume-pdf";
-import { profileAddressLine } from "@/lib/profile-fields";
+import { profilePlace } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
@@ -46,7 +46,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       name: bid.profile.name,
       email: bid.profile.email,
       phone: bid.profile.phone,
-      location: profileAddressLine(bid.profile.address, bid.profile.city, bid.profile.state, ""),
+      location: profilePlace(bid.profile.city, bid.profile.state, ""),
       linkedin: bid.profile.linkedinUrl,
     },
     dateLabel: letterDate(bid.bidDate),

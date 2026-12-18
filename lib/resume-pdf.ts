@@ -437,6 +437,20 @@ function section(title: string, body: string) {
   return `<section><h2>${esc(title)}</h2>${body}</section>`;
 }
 
+function coverLetterClosing(closing: string, name: string) {
+  const signature = name.trim();
+  const escaped = signature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const lines = closing
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => (signature ? line.replace(new RegExp(`(?:[,\\s]+)?${escaped}\\s*$`, "i"), "").trim() : line))
+    .filter(Boolean);
+  const closingHtml = lines.map((line) => `<p>${emphasizeSkills(line, [])}</p>`).join("");
+  const signatureHtml = signature ? `<p>${emphasizeSkills(signature, [])}</p>` : "";
+  return `${closingHtml}${signatureHtml}`;
+}
+
 function coverLetterHtml(letter: CoverLetterDocument, profile: CoverLetterProfile, dateLabel: string, theme: ResumeTheme) {
   const contact = [withoutZipcode(profile.location), profile.email, profile.phone, profile.linkedin]
     .map((part) => part.trim())
@@ -472,8 +486,7 @@ ${dateLabel ? `<p class="meta">${esc(dateLabel)}</p>` : ""}
 ${recipient}
 <p>${emphasizeSkills(letter.greeting, [])}</p>
 ${paragraphs}
-<p>${emphasizeSkills(letter.closing, [])}</p>
-<p>${emphasizeSkills(profile.name, [])}</p>
+${coverLetterClosing(letter.closing, profile.name)}
 </body>
 </html>`;
 }
