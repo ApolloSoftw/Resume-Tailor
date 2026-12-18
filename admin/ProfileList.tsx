@@ -10,8 +10,7 @@ export type ProfileItem = {
   phone: string;
   enabled: boolean;
   addedAt: string;
-  techSkillId: string | null;
-  techSkillName: string | null;
+  techSkills: TechSkillOption[];
 };
 
 export type TechSkillOption = {
@@ -36,7 +35,7 @@ export function ProfileList({
   const [items, setItems] = useState(profiles);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [picker, setPicker] = useState<ProfileItem | null>(null);
-  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [pickerError, setPickerError] = useState("");
   const [savingSkill, setSavingSkill] = useState(false);
 
@@ -89,39 +88,36 @@ export function ProfileList({
 
   function openPicker(profile: ProfileItem) {
     setPicker(profile);
-    setSelectedSkillId(profile.techSkillId);
+    setSelectedSkillIds(profile.techSkills.map((skill) => skill.id));
     setPickerError("");
   }
 
+  function toggleSkill(skillId: string) {
+    setSelectedSkillIds((current) =>
+      current.includes(skillId) ? current.filter((id) => id !== skillId) : [...current, skillId],
+    );
+  }
+
   async function saveSkill() {
-    if (!picker || !selectedSkillId) return;
+    if (!picker) return;
     setSavingSkill(true);
     setPickerError("");
     try {
       const response = await fetch(`/api/admin/profiles/${picker.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ techSkillId: selectedSkillId }),
+        body: JSON.stringify({ techSkillIds: selectedSkillIds }),
       });
       const data = (await response.json()) as {
         error?: string;
-        techSkillId?: string | null;
-        techSkillName?: string | null;
+        techSkills?: TechSkillOption[];
       };
-      if (!response.ok) {
-        setPickerError(data.error || "Could not save this tech skill.");
+      if (!response.ok || !data.techSkills) {
+        setPickerError(data.error || "Could not save these tech skills.");
         return;
       }
       setItems((current) =>
-        current.map((item) =>
-          item.id === picker.id
-            ? {
-                ...item,
-                techSkillId: data.techSkillId ?? null,
-                techSkillName: data.techSkillName ?? null,
-              }
-            : item,
-        ),
+        current.map((item) => (item.id === picker.id ? { ...item, techSkills: data.techSkills ?? [] } : item)),
       );
       setPicker(null);
     } catch {
@@ -159,7 +155,9 @@ export function ProfileList({
           <div className="w-full text-sm">
             <p className="text-[#6d7b8a]">Added {profile.addedAt}</p>
             <p className="mt-1 font-medium leading-5 break-words">
-              {profile.techSkillName ?? "No tech skill"}
+              {profile.techSkills.length > 0
+                ? profile.techSkills.map((skill) => skill.name).join(", ")
+                : "No tech skill"}
             </p>
           </div>
 
@@ -238,24 +236,24 @@ export function ProfileList({
             {skills.length === 0 ? (
               <p className="text-sm text-[#6d7b8a]">No tech skills yet.</p>
             ) : (
-              skills.map((skill) => (
-                <label
-                  key={skill.id}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
-                    selectedSkillId === skill.id
-                      ? "border-[#e87722]"
-                      : "border-[#e3dcd2]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="tech-skill"
-                    checked={selectedSkillId === skill.id}
-                    onChange={() => setSelectedSkillId(skill.id)}
-                  />
-                  {skill.name}
-                </label>
-              ))
+              skills.map((skill) => {
+                const checked = selectedSkillIds.includes(skill.id);
+                return (
+                  <label
+                    key={skill.id}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                      checked ? "border-[#e87722]" : "border-[#e3dcd2]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSkill(skill.id)}
+                    />
+                    {skill.name}
+                  </label>
+                );
+              })
             )}
           </div>
           {pickerError ? <p className="mt-3 text-sm text-red-700">{pickerError}</p> : null}
@@ -270,7 +268,7 @@ export function ProfileList({
             <button
               className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               type="button"
-              disabled={!selectedSkillId || savingSkill}
+              disabled={savingSkill}
               onClick={() => void saveSkill()}
             >
               {savingSkill ? "Saving…" : "Save"}

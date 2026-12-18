@@ -26,7 +26,7 @@ export async function PATCH(
     linkedinUrl?: string;
     workHistory?: unknown;
     education?: unknown;
-    techSkillId?: string | null;
+    techSkillIds?: string[];
     resumeStyleId?: string | null;
   };
 
@@ -38,25 +38,30 @@ export async function PATCH(
     return NextResponse.json({ profile });
   }
 
-  if ("techSkillId" in body) {
-    const techSkillId = body.techSkillId;
-    if (techSkillId !== null && typeof techSkillId !== "string") {
-      return NextResponse.json({ error: "Choose one tech skill." }, { status: 400 });
+  if ("techSkillIds" in body) {
+    const requested = body.techSkillIds;
+    if (!Array.isArray(requested) || requested.some((skillId) => typeof skillId !== "string")) {
+      return NextResponse.json({ error: "Choose tech skills." }, { status: 400 });
     }
-    if (techSkillId) {
-      const skill = await prisma.techSkill.findUnique({ where: { id: techSkillId } });
-      if (!skill) {
-        return NextResponse.json({ error: "That tech skill was not found." }, { status: 404 });
-      }
-    }
-    const profile = await prisma.profile.update({
-      where: { id },
-      data: { techSkillId },
-      select: { techSkill: { select: { id: true, name: true } } },
+    const techSkillIds = [...new Set(requested.map((skillId) => skillId.trim()).filter(Boolean))];
+    const profile = await prisma.profile.findUnique({ where: { id }, select: { id: true } });
+    if (!profile) return NextResponse.json({ error: "That profile was not found." }, { status: 404 });
+    const skills = await prisma.techSkill.findMany({
+      where: { id: { in: techSkillIds } },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true },
     });
+    if (skills.length !== techSkillIds.length) {
+      return NextResponse.json({ error: "One of those tech skills was not found." }, { status: 404 });
+    }
+    await prisma.$transaction([
+      prisma.profileTechSkill.deleteMany({ where: { profileId: id } }),
+      ...(techSkillIds.length > 0
+        ? [prisma.profileTechSkill.createMany({ data: techSkillIds.map((techSkillId) => ({ profileId: id, techSkillId })) })]
+        : []),
+    ]);
     return NextResponse.json({
-      techSkillId: profile.techSkill?.id ?? null,
-      techSkillName: profile.techSkill?.name ?? null,
+      techSkills: skills.map((skill) => ({ id: skill.id, name: skill.name })),
     });
   }
 

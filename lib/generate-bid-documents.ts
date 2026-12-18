@@ -16,6 +16,14 @@ export type BidDocumentResult = {
 
 const running = new Map<string, Promise<BidDocumentResult>>();
 
+function basicPromptForJob(
+  assignments: { techSkill: { id: string; basicPrompt: string } }[],
+  stack: string,
+) {
+  const skills = assignments.map((assignment) => assignment.techSkill);
+  return (skills.find((skill) => skill.id === stack) ?? skills[0])?.basicPrompt ?? "";
+}
+
 function savedText(value: string) {
   const text = value.trim();
   return text && text.toLowerCase() !== "none" ? text : "";
@@ -67,7 +75,11 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
     where: { id },
     include: {
       jobUrl: true,
-      profile: { include: { techSkill: { select: { basicPrompt: true } } } },
+      profile: {
+        include: {
+          techSkills: { include: { techSkill: { select: { id: true, basicPrompt: true } } } },
+        },
+      },
     },
   });
   if (!bid || bid.profile.deletedStatus) {
@@ -102,7 +114,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
         phone: profile.phone,
         location,
         linkedinUrl: profile.linkedinUrl,
-        basicPrompt: profile.techSkill?.basicPrompt ?? "",
+        basicPrompt: basicPromptForJob(profile.techSkills, bid.jobUrl.stack),
         summaryPrompt: profile.summaryPrompt,
         includeSummary: profile.includeSummary,
         techSkillPrompt: profile.techSkillPrompt,

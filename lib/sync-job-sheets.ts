@@ -72,12 +72,21 @@ async function syncJobSheet(
     where: {
       enabled: true,
       deletedStatus: false,
-      techSkillId: { not: null },
       accountHold: { accountId: account.id },
     },
     orderBy: { name: "asc" },
   });
-  const matches = profiles.filter((profile) => profile.techSkillId === job.stack);
+  const matches = job.stack
+    ? await prisma.profile.findMany({
+        where: {
+          enabled: true,
+          deletedStatus: false,
+          accountHold: { accountId: account.id },
+          techSkills: { some: { techSkillId: job.stack } },
+        },
+        orderBy: { name: "asc" },
+      })
+    : [];
   if (profiles.length === 0) {
     return savedOnly("Saved in the database. This account holds no enabled profiles.");
   }
@@ -101,7 +110,7 @@ async function syncJobSheet(
 
   for (const profile of matches) {
     const sheetName = `${profile.id}_${profile.name}`;
-    const previousSheetName = `${profile.name}_${profile.techSkillId}`;
+    const previousSheetName = `${profile.name}_${job.stack}`;
     const bid = await prisma.jobProfile.findUnique({
       where: { jobId_profileId: { jobId: jobUrlId, profileId: profile.id } },
     });

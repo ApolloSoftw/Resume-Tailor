@@ -1,0 +1,65 @@
+import { DriveActionError, uploadResumePdf } from "@/lib/google-resume-style";
+import { prisma } from "@/lib/prisma";
+import { tailoredResumeFile } from "@/lib/resume-file";
+
+export async function publishInterviewResume(id: string, options?: { bidDate?: Date }) {
+  const bid = await prisma.jobProfile.findUnique({
+    where: { id },
+    include: {
+      jobUrl: { select: { company: true, role: true } },
+      profile: {
+        include: {
+          resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
+          accountHold: { select: { accountId: true } },
+        },
+      },
+    },
+  });
+  if (!bid || bid.profile.deletedStatus) {
+    return { error: "That application was not found.", status: 404 as const };
+  }
+
+  const existingLink = bid.resumePdfLink.trim();
+  if (bid.bidStatus === "scheduled_interview" && existingLink.startsWith("http")) {
+    return { resumePdfLink: existingLink };
+  }
+
+  const accountId = bid.profile.accountHold?.accountId ?? "";
+  if (!accountId) {
+    return { error: "This profile is not held by an account with Google Drive.", status: 400 as const };
+  }
+
+  const file = await tailoredResumeFile({
+    resumeJson: bid.resumeJson,
+    styleConnectionId: bid.profile.resumeStyle?.googleConnectionId ?? "",
+    styleFileId: bid.profile.resumeStyle?.driveFileId ?? "",
+    profileName: bid.profile.name,
+  });
+  if (!("pdf" in file)) return { error: file.error, status: file.status };
+
+  try {
+    const uploaded = await uploadResumePdf(accountId, interviewPdfName(bid.profile.name, bid.jobUrl.company, bid.jobUrl.role, bid.id), file.pdf);
+    const saved = await prisma.jobProfile.update({
+      where: { id },
+      data: {
+        bidStatus: "scheduled_interview",
+        reason: "",
+        resumePdfLink: uploaded.link,
+        ...(options?.bidDate ? { bidDate: options.bidDate } : {}),
+      },
+      select: { resumePdfLink: true },
+    });
+    return { resumePdfLink: saved.resumePdfLink };
+  } catch (error) {
+    const message = error instanceof DriveActionError ? error.message : "Could not save this resume PDF to Google Drive.";
+    return { error: message, status: 502 as const };
+  }
+}
+
+function interviewPdfName(profileName: string, company: string, role: string, id: string) {
+  const parts = [profileName, company, role]
+    .map((part) => part.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const base = (parts.join(" - ") || "Resume").slice(0, 80).trim();
+  return `${base} ${id.slice(-6)}.pdf`;
+}

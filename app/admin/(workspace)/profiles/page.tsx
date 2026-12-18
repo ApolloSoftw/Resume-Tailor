@@ -6,7 +6,11 @@ export default async function Page() {
     prisma.profile.findMany({
       where: { deletedStatus: false },
       orderBy: { createdAt: "asc" },
-      include: { techSkill: { select: { id: true, name: true } } },
+      include: {
+        techSkills: {
+          include: { techSkill: { select: { id: true, name: true, sortOrder: true } } },
+        },
+      },
     }),
     prisma.techSkill.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -28,8 +32,10 @@ export default async function Page() {
           day: "numeric",
           year: "numeric",
         }).format(profile.createdAt),
-        techSkillId: profile.techSkill?.id ?? null,
-        techSkillName: profile.techSkill?.name ?? null,
+        techSkills: profile.techSkills
+          .map((assignment) => assignment.techSkill)
+          .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
+          .map((skill) => ({ id: skill.id, name: skill.name })),
       }))}
     />
   );

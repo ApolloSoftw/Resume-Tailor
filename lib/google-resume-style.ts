@@ -210,6 +210,62 @@ async function uploadJsonFile(token: string, folderId: string, filename: string,
   return payload;
 }
 
+async function replacePdf(token: string, fileId: string, bytes: Buffer) {
+  const boundary = `apollo-${crypto.randomUUID()}`;
+  const metadata = JSON.stringify({ mimeType: "application/pdf" });
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+        `--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`,
+    ),
+    bytes,
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
+  const url = new URL(`https://www.googleapis.com/upload/drive/v3/files/${fileId}`);
+  url.searchParams.set("uploadType", "multipart");
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("fields", "id,webViewLink");
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": `multipart/related; boundary=${boundary}`,
+    },
+    body: new Uint8Array(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as DriveFile & { error?: { message?: string } };
+  if (!response.ok || !payload.id) {
+    throw new DriveActionError(payload.error?.message || "Could not update this PDF on Google Drive.");
+  }
+  return payload;
+}
+
+async function driveForAccount(accountId: string): Promise<DriveTarget> {
+  const account = await prisma.account.findUnique({
+    where: { id: accountId },
+    include: { googleConnection: true },
+  });
+  if (!account) throw new DriveActionError("This profile is not held by an account.");
+  const connection = account.googleConnection;
+  const folderId = account.driveFolderId || connection?.folderId || "";
+  if (!connection) throw new DriveActionError(`${account.email} has no Google account connected.`);
+  if (!folderId) throw new DriveActionError(`${account.email} has no destination folder.`);
+  const token = await accessTokenForConnection(connection.refreshTokenEncrypted);
+  return { token, folderId, connectionId: connection.id };
+}
+
+export async function uploadResumePdf(accountId: string, filename: string, bytes: Buffer) {
+  const target = await driveForAccount(accountId);
+  const folderId = await ensureChildFolder(target.token, target.folderId, RESUME_FOLDER);
+  const existing = await findFileByName(target.token, folderId, filename);
+  const uploaded = existing
+    ? await replacePdf(target.token, existing.id, bytes)
+    : await uploadPdf(target.token, folderId, filename, bytes);
+  if (!existing) await shareAnyone(target.token, uploaded.id);
+  const link = await fileLink(target.token, uploaded.id, uploaded.webViewLink || existing?.webViewLink);
+  return { fileId: uploaded.id, link, connectionId: target.connectionId };
+}
+
 export async function uploadResumeJson(
   signer: { id: string; email: string },
   filename: string,

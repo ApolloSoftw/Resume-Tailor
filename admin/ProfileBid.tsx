@@ -22,6 +22,7 @@ export type BidHistoryItem = {
   role: string;
   status: string;
   resumeLink: string;
+  resumePdfLink: string;
   cost: number;
 };
 
@@ -68,7 +69,7 @@ export function ProfileBid({
   const [techSkillPrompt, setTechSkillPrompt] = useState(profile.techSkillPrompt);
   const [includeTechSkills, setIncludeTechSkills] = useState(profile.includeTechSkills);
   const [jobs, setJobs] = useState(profile.jobs);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -169,33 +170,43 @@ export function ProfileBid({
         </div>
         <div className="flex flex-wrap gap-2">
           {historyOpen ? (
-            <button className={bordered} type="button" onClick={() => setHistoryOpen(false)}>
-              Back
-            </button>
+            <>
+              <HoverTip tip="Choose a resume style">
+                <button className={bordered} type="button" onClick={openStylePicker}>
+                  {styleName ? `Resume style: ${styleName}` : "Resume style"}
+                </button>
+              </HoverTip>
+              <HoverTip tip="Dedicated prompts">
+                <button className={bordered} type="button" onClick={() => setHistoryOpen(false)}>
+                  Prompt
+                </button>
+              </HoverTip>
+            </>
           ) : (
             <>
-              <button className={bordered} type="button" onClick={openStylePicker}>
-                {styleName ? `Resume style: ${styleName}` : "Resume style"}
-              </button>
-              <button
-                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-                type="button"
-                disabled={saving}
-                onClick={() => void save()}
-              >
-                {saving ? "Saving…" : "Save"}
-              </button>
-              <button
-                className={bordered}
-                type="button"
-                onClick={() => {
-                  setHistoryOpen(true);
-                  setError("");
-                  setNotice("");
-                }}
-              >
-                Application History
-              </button>
+              <HoverTip tip="Save prompts">
+                <button
+                  className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void save()}
+                >
+                  {saving ? "Saving…" : "Save"}
+                </button>
+              </HoverTip>
+              <HoverTip tip="Application history">
+                <button
+                  className={bordered}
+                  type="button"
+                  onClick={() => {
+                    setHistoryOpen(true);
+                    setError("");
+                    setNotice("");
+                  }}
+                >
+                  Application History
+                </button>
+              </HoverTip>
             </>
           )}
         </div>
@@ -479,7 +490,10 @@ function ContactLine({
 const PAGE_SIZE = 10;
 
 function History({ items, profileName }: { items: BidHistoryItem[]; profileName: string }) {
+  const [rows, setRows] = useState(items);
   const [downloadingId, setDownloadingId] = useState("");
+  const [schedulingId, setSchedulingId] = useState("");
+  const [copiedId, setCopiedId] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [date, setDate] = useState(todayKey);
   const [company, setCompany] = useState("");
@@ -489,7 +503,7 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
   const companyQuery = company.trim().toLowerCase();
   const roleQuery = role.trim().toLowerCase();
   const textSearch = Boolean(companyQuery || roleQuery);
-  const filtered = items.filter((item) => {
+  const filtered = rows.filter((item) => {
     if (!textSearch && date && item.isoDate !== date) return false;
     if (companyQuery && !item.company.toLowerCase().includes(companyQuery)) return false;
     if (roleQuery && !item.role.toLowerCase().includes(roleQuery)) return false;
@@ -515,6 +529,43 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
       setDownloadError("Could not download this resume.");
     } finally {
       setDownloadingId("");
+    }
+  }
+
+  async function scheduleInterview(item: BidHistoryItem) {
+    if (item.status === "scheduled_interview" && item.resumePdfLink.trim().startsWith("http")) return;
+    setSchedulingId(item.id);
+    setDownloadError("");
+    try {
+      const response = await fetch(`/api/admin/bids/${item.id}/interview`, { method: "POST" });
+      const data = (await response.json()) as { error?: string; resumePdfLink?: string };
+      if (!response.ok || !data.resumePdfLink) {
+        setDownloadError(data.error || "Could not schedule this interview.");
+        return;
+      }
+      setRows((current) =>
+        current.map((row) =>
+          row.id === item.id
+            ? { ...row, status: "scheduled_interview", resumePdfLink: data.resumePdfLink ?? "" }
+            : row,
+        ),
+      );
+    } catch {
+      setDownloadError("Could not schedule this interview.");
+    } finally {
+      setSchedulingId("");
+    }
+  }
+
+  async function copyResumeLink(item: BidHistoryItem) {
+    const link = item.resumePdfLink.trim();
+    if (!link.startsWith("http")) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((current) => (current === item.id ? "" : current)), 1200);
+    } catch {
+      setDownloadError("Could not copy this resume link.");
     }
   }
   const pageItems = filtered.slice(start, start + PAGE_SIZE);
@@ -578,7 +629,7 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
         </select>
       </div>
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+        <table className="w-full min-w-[46rem] text-left text-sm">
           <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-4 py-3 font-medium">Date</th>
@@ -587,18 +638,23 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Cost</th>
               <th className="px-4 py-3 font-medium">Resume</th>
+              <th className="px-4 py-3 font-medium">Interview</th>
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={6}>
-                  {items.length === 0 ? "No applications yet." : "No applications match this search."}
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
+                  {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
             ) : (
               pageItems.map((item) => {
                 const ready = hasResume(item.resumeLink);
+                const scheduled = item.status === "scheduled_interview";
+                const pdfLink = item.resumePdfLink.trim();
+                const canCopy = pdfLink.startsWith("http");
+                const scheduling = schedulingId === item.id;
                 return (
                   <tr key={item.id} className="border-b border-[#f3eee7] last:border-b-0">
                     <td className="px-4 py-3 whitespace-nowrap">{item.date}</td>
@@ -608,24 +664,68 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
                     <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        {ready ? (
-                          <a className={iconButtonClass} href={item.resumeLink} target="_blank" rel="noreferrer" aria-label="Resume">
-                            <ResumeIcon />
-                          </a>
-                        ) : (
-                          <button className={iconButtonClass} type="button" disabled aria-label="Resume">
-                            <ResumeIcon />
+                        <HoverTip tip={ready ? "Open resume" : "Resume is not ready"}>
+                          {ready ? (
+                            <a className={iconButtonClass} href={item.resumeLink} target="_blank" rel="noreferrer" aria-label="Open resume">
+                              <ResumeIcon />
+                            </a>
+                          ) : (
+                            <button className={iconButtonClass} type="button" disabled aria-label="Open resume">
+                              <ResumeIcon />
+                            </button>
+                          )}
+                        </HoverTip>
+                        <HoverTip tip={ready ? "Download resume" : "Resume is not ready"}>
+                          <button
+                            className={iconButtonClass}
+                            type="button"
+                            disabled={!ready || downloadingId === item.id}
+                            aria-label="Download resume"
+                            onClick={() => void downloadResume(item)}
+                          >
+                            <DownloadIcon />
                           </button>
-                        )}
-                        <button
-                          className={iconButtonClass}
-                          type="button"
-                          disabled={!ready || downloadingId === item.id}
-                          aria-label="Download"
-                          onClick={() => void downloadResume(item)}
+                        </HoverTip>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <HoverTip
+                          tip={
+                            scheduling
+                              ? "Scheduling interview"
+                              : scheduled
+                                ? "Interview scheduled"
+                                : ready
+                                  ? "Schedule interview"
+                                  : "Generate a resume before scheduling the interview"
+                          }
                         >
-                          <DownloadIcon />
-                        </button>
+                          <button
+                            className={
+                              scheduled
+                                ? "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e87722] bg-[#e87722] text-white disabled:pointer-events-none disabled:opacity-60"
+                                : `${iconButtonClass} disabled:pointer-events-none`
+                            }
+                            type="button"
+                            disabled={!ready || scheduling || (scheduled && canCopy)}
+                            aria-label="Schedule interview"
+                            onClick={() => void scheduleInterview(item)}
+                          >
+                            <InterviewIcon />
+                          </button>
+                        </HoverTip>
+                        <HoverTip tip={copiedId === item.id ? "Copied" : canCopy ? "Copy resume link" : "Schedule the interview to copy the resume link"}>
+                          <button
+                            className={iconButtonClass}
+                            type="button"
+                            disabled={!canCopy}
+                            aria-label="Copy resume link"
+                            onClick={() => void copyResumeLink(item)}
+                          >
+                            <CopyIcon />
+                          </button>
+                        </HoverTip>
                       </div>
                     </td>
                   </tr>
@@ -643,33 +743,38 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
             : `${start + 1}–${start + pageItems.length} of ${filtered.length}`}
         </p>
         <div className="flex items-center gap-2">
-          <button
-            className={pageButtonClass}
-            type="button"
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            Previous
-          </button>
-          {pageNumbers(pageCount, currentPage).map((number) => (
+          <HoverTip tip="Previous page">
             <button
-              key={number}
-              className={number === currentPage ? pageCurrentClass : pageButtonClass}
+              className={pageButtonClass}
               type="button"
-              aria-current={number === currentPage ? "page" : undefined}
-              onClick={() => setPage(number)}
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
             >
-              {number}
+              Previous
             </button>
+          </HoverTip>
+          {pageNumbers(pageCount, currentPage).map((number) => (
+            <HoverTip key={number} tip={`Page ${number}`}>
+              <button
+                className={number === currentPage ? pageCurrentClass : pageButtonClass}
+                type="button"
+                aria-current={number === currentPage ? "page" : undefined}
+                onClick={() => setPage(number)}
+              >
+                {number}
+              </button>
+            </HoverTip>
           ))}
-          <button
-            className={pageButtonClass}
-            type="button"
-            disabled={currentPage >= pageCount}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            Next
-          </button>
+          <HoverTip tip="Next page">
+            <button
+              className={pageButtonClass}
+              type="button"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </HoverTip>
         </div>
       </div>
     </div>
@@ -692,7 +797,7 @@ const searchClass =
   "w-full rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 
 const iconButtonClass =
-  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white text-[#3f4a55] disabled:opacity-40";
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white text-[#3f4a55] disabled:pointer-events-none disabled:opacity-40";
 
 const pageButtonClass =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2 font-medium disabled:opacity-40";
@@ -700,11 +805,44 @@ const pageButtonClass =
 const pageCurrentClass =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e87722] bg-[#e87722] px-2 font-medium text-white";
 
+function HoverTip({ tip, children }: { tip: string; children: ReactNode }) {
+  return (
+    <span className="group relative inline-flex">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden -translate-x-1/2 rounded-md bg-[#1c2740] px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md group-hover:block"
+      >
+        {tip}
+      </span>
+    </span>
+  );
+}
+
 function ResumeIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" stroke="currentColor" strokeWidth="1.6" />
       <path d="M14 3.5V9h5" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function InterviewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 3.5V7M16 3.5V7M4 10h16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="m9 15 2 2 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="8" y="8" width="11" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M5 15.5V5.5A1.5 1.5 0 0 1 6.5 4H15" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
 }

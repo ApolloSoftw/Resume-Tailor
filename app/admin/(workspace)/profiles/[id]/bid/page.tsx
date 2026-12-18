@@ -46,6 +46,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     role: bid.jobUrl.role,
     status: normalizeBidStatus(bid.bidStatus),
     resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
+    resumePdfLink: bid.resumePdfLink,
     cost: bid.cost,
   }));
 

@@ -27,12 +27,23 @@ model TechSkill {
   id          String    @id @default(cuid())
   name        String    @unique
   basicPrompt String    @default("") @map("basic_prompt")
-  sortOrder   Int       @default(0) @map("sort_order")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  profiles    Profile[]
+  sortOrder   Int                @default(0) @map("sort_order")
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  profiles    ProfileTechSkill[]
 
   @@map("tech_skills")
+}
+
+model ProfileTechSkill {
+  profileId   String    @map("profile_id")
+  techSkillId String    @map("tech_skill_id")
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  techSkill   TechSkill @relation(fields: [techSkillId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, techSkillId])
+  @@index([techSkillId])
+  @@map("profile_tech_skills")
 }
 
 model ResumeStyle {
@@ -79,10 +90,9 @@ model Profile {
   techSkillPrompt   String  @default("") @map("tech_skill_prompt")
   includeTechSkills Boolean @default(true) @map("include_tech_skills")
   enabled           Boolean @default(true)
-  deletedStatus Boolean    @default(false) @map("deleted_status")
-  techSkillId   String?      @map("tech_skill_id")
-  techSkill     TechSkill?   @relation(fields: [techSkillId], references: [id], onDelete: SetNull)
-  resumeStyleId String?      @map("resume_style_id")
+  deletedStatus Boolean            @default(false) @map("deleted_status")
+  techSkills    ProfileTechSkill[]
+  resumeStyleId String?            @map("resume_style_id")
   resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
   accountHold   AccountProfile?
   jobProfiles   JobProfile[]
@@ -190,6 +200,7 @@ model JobProfile {
   coverLetterLink  String @default("") @map("cover_letter_link")
   resumeJson       String @default("") @map("resume_json")
   coverLetterJson  String @default("") @map("cover_letter_json")
+  resumePdfLink    String @default("") @map("resume_pdf_link")
   resumeStyleId String?      @map("resume_style_id")
   resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
   cost          Float        @default(0)
