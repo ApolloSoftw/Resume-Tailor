@@ -10,7 +10,7 @@ export default function HomePage() {
         <p className="sans text-xs tracking-[0.28em] uppercase text-[#c9a227]">
           Apollo Resume
         </p>
-        <h1 className="mt-4 text-5xl">Resume Tailor</h1>
+        <h1 className="mt-4 text-4xl">Resume Tailor</h1>
         <p className="mt-4 max-w-2xl text-lg leading-8 text-[#d7cfc2]">
           Choose a workspace. Each portal has its own login and permissions,
           and all three share one database.

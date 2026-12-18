@@ -40,7 +40,7 @@ export function PortalHome({
         <p className="sans text-sm uppercase tracking-[0.18em] text-[#6b7c8d]">
           Signed in as {user.email}
         </p>
-        <h2 className="mt-4 text-4xl">Welcome, {user.name}</h2>
+        <h2 className="mt-4 text-3xl">Welcome, {user.name}</h2>
         <p className="mt-4 max-w-xl text-lg leading-8 text-[#3f5163]">
           This {portal.title.toLowerCase()} workspace is ready. Additional
           features will be added next.

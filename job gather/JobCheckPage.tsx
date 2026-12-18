@@ -357,7 +357,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
       <section className="mx-auto max-w-4xl px-6 py-10">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="font-serif text-5xl tracking-tight">Job check</h1>
+            <h1 className="font-serif text-4xl tracking-tight">Job check</h1>
             <p className="mt-3 text-lg text-[#6d7b8a]">
               Check the requirements and add the job link.
             </p>

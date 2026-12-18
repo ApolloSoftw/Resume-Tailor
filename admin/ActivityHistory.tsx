@@ -21,7 +21,7 @@ export function ActivityHistory({ rows }: { rows: ActivityRow[] }) {
 
   return (
     <section className="mt-12">
-      <h2 className="font-serif text-3xl tracking-tight">History</h2>
+      <h2 className="font-serif text-2xl tracking-tight">History</h2>
       <p className="mt-2 text-[#6d7b8a]">
         The latest 100 events: sign in, find a job, bid, or schedule an interview.
       </p>

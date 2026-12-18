@@ -56,7 +56,7 @@ export default async function AnalyzePage({
 
   return (
     <section>
-      <h1 className="font-serif text-5xl tracking-tight">Analyze</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Analyze</h1>
       <p className="mt-3 text-lg text-[#6d7b8a]">
         Cost and bid status for each enabled profile from {newYorkDateKeyLabel(startKey)} through {newYorkDateKeyLabel(endKey)}.
       </p>

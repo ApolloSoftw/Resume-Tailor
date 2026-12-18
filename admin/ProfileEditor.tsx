@@ -86,7 +86,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         <span aria-hidden="true" className="text-2xl">
           ←
         </span>
-        <h1 className="font-serif text-5xl tracking-tight">{creating ? "Add profile" : "Edit profile"}</h1>
+        <h1 className="font-serif text-4xl tracking-tight">{creating ? "Add profile" : "Edit profile"}</h1>
       </Link>
 
       <div className="mt-8 rounded-2xl border border-[#e6dfd4] bg-white p-6">

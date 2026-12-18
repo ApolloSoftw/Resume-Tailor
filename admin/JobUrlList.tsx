@@ -198,7 +198,7 @@ export function JobUrlList({
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-5xl tracking-tight">Job URLs</h1>
+          <h1 className="font-serif text-4xl tracking-tight">Job URLs</h1>
           <p className="mt-2 text-sm text-[#6d7b8a]">Only admin permission can manage saved job URLs.</p>
         </div>
         {formOpen ? null : (

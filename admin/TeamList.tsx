@@ -146,7 +146,7 @@ export function TeamList({ members }: { members: TeamMember[] }) {
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-5xl tracking-tight">Team members</h1>
+        <h1 className="font-serif text-4xl tracking-tight">Team members</h1>
         {adding ? null : (
           <button className={bordered} type="button" onClick={() => setAdding(true)}>
             + Add

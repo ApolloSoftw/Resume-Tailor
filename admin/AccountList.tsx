@@ -249,7 +249,7 @@ export function AccountList({ accounts }: { accounts: AccountItem[] }) {
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-5xl tracking-tight">Permission</h1>
+        <h1 className="font-serif text-4xl tracking-tight">Permission</h1>
       </div>
 
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
