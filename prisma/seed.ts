@@ -31,6 +31,7 @@ async function main() {
     address: "123 Oak St",
     city: "San Francisco",
     state: "CA",
+    zipcode: "94105",
     workHistory: [
       {
         role: "Senior Software Engineer",

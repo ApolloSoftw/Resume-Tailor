@@ -11,6 +11,7 @@ const blank: ProfileDetails = {
   address: "",
   city: "",
   state: "",
+  zipcode: "",
   linkedinUrl: "",
   workHistory: [],
   education: [],

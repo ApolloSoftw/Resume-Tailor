@@ -83,6 +83,7 @@ model Profile {
   address       String   @default("")
   city          String   @default("")
   state         String   @default("")
+  zipcode       String   @default("")
   linkedinUrl   String   @default("") @map("linkedin_url")
   workHistory   Json     @default("[]") @map("work_history")
   education     Json     @default("[]")

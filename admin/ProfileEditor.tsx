@@ -25,6 +25,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
   const [address, setAddress] = useState(profile.address);
   const [city, setCity] = useState(profile.city);
   const [state, setState] = useState(profile.state);
+  const [zipcode, setZipcode] = useState(profile.zipcode);
   const [linkedinUrl, setLinkedinUrl] = useState(profile.linkedinUrl);
   const [workHistory, setWorkHistory] = useState<WorkHistoryItem[]>(profile.workHistory);
   const [education, setEducation] = useState<EducationItem[]>(profile.education);
@@ -61,6 +62,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
           address,
           city,
           state,
+          zipcode,
           linkedinUrl,
           workHistory,
           education,
@@ -118,9 +120,12 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
             <Field label="Phone" value={phone} onChange={setPhone} />
           </div>
           <Field label="Age" value={age} onChange={setAge} type="number" />
-          <Field label="Address" value={address} onChange={setAddress} />
+          <div className="md:col-span-3">
+            <Field label="Address" value={address} onChange={setAddress} />
+          </div>
           <Field label="City" value={city} onChange={setCity} />
           <Field label="State" value={state} onChange={setState} />
+          <Field label="Zipcode" value={zipcode} onChange={setZipcode} />
           <div className="md:col-span-3">
             <Field label="LinkedIn URL" value={linkedinUrl} onChange={setLinkedinUrl} type="url" />
           </div>

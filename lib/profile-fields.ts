@@ -27,6 +27,7 @@ export type ProfileDetails = {
   address: string;
   city: string;
   state: string;
+  zipcode: string;
   linkedinUrl: string;
   workHistory: WorkHistoryItem[];
   education: EducationItem[];
@@ -82,6 +83,15 @@ export function emptyEducation(): EducationItem {
   return { university: "", degree: "", major: "", startDate: "", endDate: "" };
 }
 
+export function profilePlace(city: string, state: string, zipcode: string) {
+  const region = [state.trim(), zipcode.trim()].filter(Boolean).join(" ");
+  return [city.trim(), region].filter(Boolean).join(", ");
+}
+
+export function profileAddressLine(address: string, city: string, state: string, zipcode: string) {
+  return [address.trim(), profilePlace(city, state, zipcode)].filter(Boolean).join(", ");
+}
+
 export type ProfileWrite = {
   name: string;
   email: string;
@@ -91,6 +101,7 @@ export type ProfileWrite = {
   address: string;
   city: string;
   state: string;
+  zipcode: string;
   linkedinUrl: string;
   workHistory: WorkHistoryItem[];
   education: EducationItem[];
@@ -105,6 +116,7 @@ export function parseProfileWrite(body: {
   address?: string;
   city?: string;
   state?: string;
+  zipcode?: string;
   linkedinUrl?: string;
   workHistory?: unknown;
   education?: unknown;
@@ -125,6 +137,7 @@ export function parseProfileWrite(body: {
       address: body.address?.trim() ?? "",
       city: body.city?.trim() ?? "",
       state: body.state?.trim() ?? "",
+      zipcode: body.zipcode?.trim() ?? "",
       linkedinUrl,
       workHistory: asWorkHistory(body.workHistory),
       education: asEducation(body.education),

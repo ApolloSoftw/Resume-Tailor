@@ -8,6 +8,7 @@ export type ProfileItem = {
   name: string;
   email: string;
   phone: string;
+  zipcode: string;
   enabled: boolean;
   addedAt: string;
   techSkills: TechSkillOption[];
@@ -148,6 +149,9 @@ export function ProfileList({
               <p className="mt-1 flex items-center gap-2 text-sm text-[#6d7b8a]">
                 <PhoneIcon />
                 {profile.phone}
+              </p>
+              <p className="mt-1 text-sm text-[#6d7b8a]">
+                Zipcode {profile.zipcode || "—"}
               </p>
             </div>
           </div>

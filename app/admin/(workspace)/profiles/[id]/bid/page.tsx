@@ -83,6 +83,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         name: profile.name,
         city: profile.city,
         state: profile.state,
+        zipcode: profile.zipcode,
         email: profile.email,
         phone: profile.phone,
         linkedinUrl: profile.linkedinUrl,

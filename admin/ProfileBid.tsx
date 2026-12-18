@@ -38,6 +38,7 @@ export type BidProfile = {
   name: string;
   city: string;
   state: string;
+  zipcode: string;
   email: string;
   phone: string;
   linkedinUrl: string;
@@ -266,6 +267,7 @@ export function ProfileBid({
       <ContactLine
         city={profile.city}
         state={profile.state}
+        zipcode={profile.zipcode}
         email={profile.email}
         phone={profile.phone}
         linkedinUrl={profile.linkedinUrl}
@@ -559,12 +561,14 @@ function IncludeSwitch({
 function ContactLine({
   city,
   state,
+  zipcode,
   email,
   phone,
   linkedinUrl,
 }: {
   city: string;
   state: string;
+  zipcode: string;
   email: string;
   phone: string;
   linkedinUrl: string;
@@ -572,6 +576,7 @@ function ContactLine({
   const parts: { key: string; node: ReactNode }[] = [];
   if (city) parts.push({ key: "city", node: city });
   if (state) parts.push({ key: "state", node: state });
+  if (zipcode) parts.push({ key: "zipcode", node: zipcode });
   if (email) parts.push({ key: "email", node: email });
   if (phone) parts.push({ key: "phone", node: phone });
   if (linkedinUrl && isHttpUrl(linkedinUrl)) {

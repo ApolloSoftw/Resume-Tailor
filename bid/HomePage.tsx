@@ -2,16 +2,11 @@ import { BidApplication, type BidJob, type BidProfile } from "@/bid/BidApplicati
 import { normalizeBidStatus } from "@/lib/bid-status";
 import type { SessionUser } from "@/lib/auth";
 import { canHoldProfiles } from "@/lib/profile-admin";
-import { asEducation, asWorkHistory } from "@/lib/profile-fields";
+import { asEducation, asWorkHistory, profileAddressLine } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 
 function dayKey(value: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(value);
-}
-
-function addressLine(address: string, city: string, state: string) {
-  const place = [city, state].filter(Boolean).join(", ");
-  return [address.trim(), place].filter(Boolean).join(", ");
 }
 
 export async function BidHomePage({ user }: { user: SessionUser }) {
@@ -37,7 +32,7 @@ export async function BidHomePage({ user }: { user: SessionUser }) {
     password: profile.password,
     phone: profile.phone,
     age: profile.age,
-    address: addressLine(profile.address, profile.city, profile.state),
+    address: profileAddressLine(profile.address, profile.city, profile.state, profile.zipcode),
     linkedinUrl: profile.linkedinUrl,
     workHistory: asWorkHistory(profile.workHistory),
     education: asEducation(profile.education),

@@ -23,6 +23,7 @@ export async function PATCH(
     address?: string;
     city?: string;
     state?: string;
+    zipcode?: string;
     linkedinUrl?: string;
     workHistory?: unknown;
     education?: unknown;
