@@ -65,7 +65,7 @@ export function AdminShell({
           {menuOpen ? (
             <button
               type="button"
-              className="absolute right-0 mt-2 rounded-lg border border-[#e4ddd2] bg-white px-3 py-2 text-sm font-semibold shadow-sm"
+              className="absolute right-0 mt-2 whitespace-nowrap rounded-lg border border-[#e4ddd2] bg-white px-3 py-2 text-sm font-semibold shadow-sm"
               onClick={onSignOut}
             >
               Sign out
