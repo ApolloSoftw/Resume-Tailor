@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apollo Bid sign in</title>
+    <link rel="stylesheet" href="login.css" />
+  </head>
+  <body>
+    <main>
+      <p class="brand"><img src="icons/icon48.png" alt="" /> Apollo Bid</p>
+      <section class="card">
+        <h1>Sign in</h1>
+        <p class="lead">Use your bid credentials.</p>
+        <form id="login-form">
+          <label>
+            <span>App address</span>
+            <input id="server" type="url" value="https://resume.apollosoftw.com" autocomplete="off" required />
+          </label>
+          <label>
+            <span>Email</span>
+            <input id="email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            <span>Password</span>
+            <input id="password" type="password" autocomplete="current-password" required />
+          </label>
+          <p id="error" class="error" hidden></p>
+          <button id="submit" type="submit">Sign in</button>
+        </form>
+      </section>
+    </main>
+    <script src="shared.js"></script>
+    <script src="login.js"></script>
+  </body>
+</html>

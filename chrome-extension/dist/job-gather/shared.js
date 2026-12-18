@@ -1,5 +1,6 @@
 const DEFAULT_SERVER = "https://resume.apollosoftw.com";
 const LEGACY_SERVERS = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
+const EXTENSION_ROLE = "JOB_GATHER";
 
 async function loadSession() {
   const stored = await chrome.storage.local.get(["server", "token", "serverMigrated"]);
@@ -12,6 +13,10 @@ async function loadSession() {
   } else if (!stored.serverMigrated) {
     await chrome.storage.local.set({ serverMigrated: true });
   }
+  if (token && sessionRole(token) !== EXTENSION_ROLE) {
+    token = "";
+    await chrome.storage.local.set({ token });
+  }
   return {
     server: saved || DEFAULT_SERVER,
     token,
@@ -22,15 +27,15 @@ function sessionRole(token) {
   try {
     const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const data = JSON.parse(atob(payload));
-    return data.role === "BID" ? "BID" : "JOB_GATHER";
+    return data.role === "JOB_GATHER" || data.role === "BID" ? data.role : "";
   } catch {
-    return "JOB_GATHER";
+    return "";
   }
 }
 
 function homePath(token) {
-  if (!token) return "login.html";
-  return sessionRole(token) === "BID" ? "bid.html" : "check.html";
+  if (!token || sessionRole(token) !== EXTENSION_ROLE) return "login.html";
+  return "check.html";
 }
 
 async function saveSession(session) {

@@ -231,7 +231,7 @@ loadSession().then(async (stored) => {
     return;
   }
   if (sessionRole(session.token) !== "BID") {
-    location.replace("check.html");
+    location.replace("login.html");
     return;
   }
   await chrome.sidePanel.setOptions({ path: "bid.html", enabled: true });

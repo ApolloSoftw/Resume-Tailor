@@ -14,7 +14,10 @@ export async function POST(request: Request) {
 
   try {
     const profile = await prisma.profile.create({
-      data: parsed.profile,
+      data: {
+        ...parsed.profile,
+        accountHolds: { create: { accountId: auth.id } },
+      },
       select: { id: true },
     });
     return NextResponse.json({ id: profile.id });

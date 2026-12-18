@@ -487,8 +487,8 @@ loadSession().then(async (stored) => {
     location.replace("login.html");
     return;
   }
-  if (sessionRole(session.token) === "BID") {
-    location.replace("bid.html");
+  if (sessionRole(session.token) !== "JOB_GATHER") {
+    location.replace("login.html");
     return;
   }
   await chrome.sidePanel.setOptions({ path: "check.html", enabled: true });
