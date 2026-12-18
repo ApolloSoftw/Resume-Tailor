@@ -28,28 +28,48 @@
 
       <div class="job-row">
         <label class="grow">
-          Job link <span id="job-count">0/0</span>
+          <span>Job link <span id="job-count">0/0</span></span>
           <input id="job-link" type="text" readonly />
         </label>
-        <div class="actions">
-          <button id="prev" type="button">Prev</button>
-          <button id="next" type="button">Next</button>
-          <button id="go" type="button">Go</button>
+        <div class="job-actions">
+          <button id="prev" class="icon-btn" type="button" aria-label="Previous job">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg>
+          </button>
+          <button id="next" class="icon-btn" type="button" aria-label="Next job">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+          <button id="go" class="go-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 5h5v5" />
+              <path d="M19 5 10 14" />
+              <path d="M16 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4.5" />
+            </svg>
+            Go
+          </button>
         </div>
       </div>
 
       <section>
-        <h2>Personal details</h2>
+        <div class="section-head">
+          <h2>Personal details</h2>
+          <button id="toggle-personal" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide personal details"></button>
+        </div>
         <div id="personal"></div>
       </section>
 
       <section>
-        <h2>Work history</h2>
+        <div class="section-head">
+          <h2>Work history</h2>
+          <button id="toggle-work" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide work history"></button>
+        </div>
         <div id="work"></div>
       </section>
 
       <section>
-        <h2>Education</h2>
+        <div class="section-head">
+          <h2>Education</h2>
+          <button id="toggle-education" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide education"></button>
+        </div>
         <div id="education"></div>
       </section>
 
@@ -93,7 +113,7 @@
           <span id="save-note"></span>
         </div>
       </section>
-      <p id="copied" class="note" hidden>Copied</p>
+      <p id="copied" class="copied" hidden>Copied</p>
     </main>
     <script src="shared.js"></script>
     <script src="bid.js"></script>

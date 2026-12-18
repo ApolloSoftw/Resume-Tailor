@@ -58,15 +58,27 @@ main {
 }
 
 .heading,
+.actions,
+.section-head,
 .job-row,
-.actions {
+.job-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.heading {
+.heading,
+.section-head {
   justify-content: space-between;
+}
+
+.job-row {
+  align-items: flex-end;
+}
+
+.job-actions {
+  flex: 0 0 auto;
+  height: 38px;
 }
 
 .grow {
@@ -81,7 +93,7 @@ h1 {
 }
 
 h2 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 15px;
 }
 
@@ -120,6 +132,11 @@ textarea {
   padding: 8px 10px;
 }
 
+#job-link,
+.job-actions button {
+  height: 38px;
+}
+
 button {
   border: 1px solid #e3dcd2;
   border-radius: 8px;
@@ -133,7 +150,38 @@ button:disabled {
   cursor: default;
 }
 
-#go,
+.icon-btn,
+.go-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.icon-btn {
+  width: 38px;
+  flex: 0 0 38px;
+}
+
+.go-btn {
+  gap: 6px;
+  padding: 0 12px;
+  border-color: #e87722;
+  background: #e87722;
+  color: #fff;
+  font-weight: 700;
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 #generate,
 #answer-generate,
 #save {
@@ -142,8 +190,7 @@ button:disabled {
   color: #fff;
 }
 
-.detail,
-.cell {
+.detail {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -156,33 +203,39 @@ button:disabled {
   text-align: left;
 }
 
-.detail span:last-child,
-.cell {
+.detail span:first-child {
+  font-weight: 700;
+}
+
+.detail span:last-child {
   font-weight: 400;
   text-align: right;
 }
 
-.table {
+.history {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-}
-
-.cell {
+.history-item {
   border: 1px solid #f3eee7;
-  border-radius: 8px;
-  padding: 6px 8px;
-  text-align: left;
+  border-radius: 10px;
+  padding: 2px 10px;
+}
+
+.history-item .detail:last-child {
+  border-bottom: 0;
+}
+
+.detail span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .note,
-.error {
+.error,
+.copied {
   margin: 0;
 }
 
@@ -192,6 +245,19 @@ button:disabled {
 
 .note {
   color: #3f4a55;
+}
+
+.copied {
+  position: fixed;
+  z-index: 20;
+  transform: translate(-50%, -100%);
+  border-radius: 6px;
+  background: #1c2740;
+  color: #fff;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .empty {
