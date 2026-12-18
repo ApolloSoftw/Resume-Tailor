@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Apollo Resume",
-  "version": "0.3.0",
-  "description": "Check jobs with job gather permission, or apply with bid permission.",
+  "name": "Apollo Job Gather",
+  "version": "0.4.0",
+  "description": "Check jobs with job gather permission.",
   "background": {
     "service_worker": "background.js"
   },
@@ -10,7 +10,7 @@
     "default_path": "login.html"
   },
   "action": {
-    "default_title": "Open Apollo Resume side panel",
+    "default_title": "Open Apollo Job Gather side panel",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

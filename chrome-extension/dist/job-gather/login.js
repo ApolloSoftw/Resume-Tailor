@@ -1,6 +1,5 @@
 const form = document.querySelector("#login-form");
 const serverInput = document.querySelector("#server");
-const roleInput = document.querySelector("#role");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const errorNote = document.querySelector("#error");
@@ -26,7 +25,6 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   submitButton.textContent = "Signing in…";
   const server = serverInput.value.trim().replace(/\/$/, "");
-  const role = roleInput.value === "BID" ? "BID" : "JOB_GATHER";
   try {
     const response = await fetch(`${server}/api/auth/login`, {
       method: "POST",
@@ -37,7 +35,7 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         email: emailInput.value.trim(),
         password: passwordInput.value,
-        role,
+        role: "JOB_GATHER",
       }),
     });
     const data = await response.json().catch(() => ({}));
