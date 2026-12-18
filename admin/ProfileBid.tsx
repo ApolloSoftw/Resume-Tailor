@@ -1,7 +1,6 @@
 "use client";
 
 import { isHttpUrl } from "@/lib/resume-style";
-import { saveResponseFile } from "@/lib/save-download";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -20,6 +19,7 @@ export type BidHistoryItem = {
   isoDate: string;
   company: string;
   role: string;
+  jobLink: string;
   status: string;
   resumeLink: string;
   resumePdfLink: string;
@@ -224,7 +224,7 @@ export function ProfileBid({
       {notice ? <p className="mt-4 text-sm text-[#3f4a55]">{notice}</p> : null}
 
       {historyOpen ? (
-        <History items={profile.history} profileName={profile.name} />
+        <History items={profile.history} />
       ) : (
         <div className="mt-8 space-y-5">
           <section className="rounded-2xl border border-[#e6dfd4] bg-white p-6">
@@ -489,11 +489,10 @@ function ContactLine({
 
 const PAGE_SIZE = 10;
 
-function History({ items, profileName }: { items: BidHistoryItem[]; profileName: string }) {
+function History({ items }: { items: BidHistoryItem[] }) {
   const [rows, setRows] = useState(items);
-  const [downloadingId, setDownloadingId] = useState("");
   const [schedulingId, setSchedulingId] = useState("");
-  const [copiedId, setCopiedId] = useState("");
+  const [copiedKey, setCopiedKey] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [date, setDate] = useState(todayKey);
   const [company, setCompany] = useState("");
@@ -513,24 +512,6 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * PAGE_SIZE;
-
-  async function downloadResume(item: BidHistoryItem) {
-    setDownloadingId(item.id);
-    setDownloadError("");
-    try {
-      const response = await fetch(`/api/admin/bids/${item.id}/resume/pdf`);
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
-        setDownloadError(data.error || "Could not download this resume.");
-        return;
-      }
-      await saveResponseFile(response, `${profileName}-Resume.pdf`);
-    } catch {
-      setDownloadError("Could not download this resume.");
-    } finally {
-      setDownloadingId("");
-    }
-  }
 
   async function scheduleInterview(item: BidHistoryItem) {
     if (item.status === "scheduled_interview" && item.resumePdfLink.trim().startsWith("http")) return;
@@ -557,15 +538,16 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
     }
   }
 
-  async function copyResumeLink(item: BidHistoryItem) {
-    const link = item.resumePdfLink.trim();
-    if (!link.startsWith("http")) return;
+  async function copyText(key: string, value: string, failure: string) {
+    const text = value.trim();
+    if (!text) return;
+    setDownloadError("");
     try {
-      await navigator.clipboard.writeText(link);
-      setCopiedId(item.id);
-      window.setTimeout(() => setCopiedId((current) => (current === item.id ? "" : current)), 1200);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((current) => (current === key ? "" : current)), 1200);
     } catch {
-      setDownloadError("Could not copy this resume link.");
+      setDownloadError(failure);
     }
   }
   const pageItems = filtered.slice(start, start + PAGE_SIZE);
@@ -629,7 +611,7 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
         </select>
       </div>
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
-        <table className="w-full min-w-[46rem] text-left text-sm">
+        <table className="w-full min-w-[40rem] text-left text-sm">
           <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-4 py-3 font-medium">Date</th>
@@ -637,14 +619,13 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Cost</th>
-              <th className="px-4 py-3 font-medium">Resume</th>
               <th className="px-4 py-3 font-medium">Interview</th>
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={6}>
                   {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
@@ -658,36 +639,25 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
                 return (
                   <tr key={item.id} className="border-b border-[#f3eee7] last:border-b-0">
                     <td className="px-4 py-3 whitespace-nowrap">{item.date}</td>
-                    <td className="px-4 py-3">{item.company || "—"}</td>
-                    <td className="px-4 py-3">{item.role || "—"}</td>
-                    <td className="px-4 py-3">{statusLabel(item.status)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <HoverTip tip={ready ? "Open resume" : "Resume is not ready"}>
-                          {ready ? (
-                            <a className={iconButtonClass} href={item.resumeLink} target="_blank" rel="noreferrer" aria-label="Open resume">
-                              <ResumeIcon />
-                            </a>
-                          ) : (
-                            <button className={iconButtonClass} type="button" disabled aria-label="Open resume">
-                              <ResumeIcon />
-                            </button>
-                          )}
-                        </HoverTip>
-                        <HoverTip tip={ready ? "Download resume" : "Resume is not ready"}>
+                      <div className="flex items-center gap-2">
+                        <span>{item.company || "—"}</span>
+                        <HoverTip tip={copiedKey === `${item.id}:job` ? "Copied" : item.jobLink ? "Copy job link" : "No job link"}>
                           <button
                             className={iconButtonClass}
                             type="button"
-                            disabled={!ready || downloadingId === item.id}
-                            aria-label="Download resume"
-                            onClick={() => void downloadResume(item)}
+                            disabled={!item.jobLink}
+                            aria-label="Copy job link"
+                            onClick={() => void copyText(`${item.id}:job`, item.jobLink, "Could not copy this job link.")}
                           >
-                            <DownloadIcon />
+                            <LinkIcon />
                           </button>
                         </HoverTip>
                       </div>
                     </td>
+                    <td className="px-4 py-3">{item.role || "—"}</td>
+                    <td className="px-4 py-3">{statusLabel(item.status)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <HoverTip
@@ -715,13 +685,13 @@ function History({ items, profileName }: { items: BidHistoryItem[]; profileName:
                             <InterviewIcon />
                           </button>
                         </HoverTip>
-                        <HoverTip tip={copiedId === item.id ? "Copied" : canCopy ? "Copy resume link" : "Schedule the interview to copy the resume link"}>
+                        <HoverTip tip={copiedKey === `${item.id}:resume` ? "Copied" : canCopy ? "Copy resume link" : "Schedule the interview to copy the resume link"}>
                           <button
                             className={iconButtonClass}
                             type="button"
                             disabled={!canCopy}
                             aria-label="Copy resume link"
-                            onClick={() => void copyResumeLink(item)}
+                            onClick={() => void copyText(`${item.id}:resume`, item.resumePdfLink, "Could not copy this resume link.")}
                           >
                             <CopyIcon />
                           </button>
@@ -819,15 +789,6 @@ function HoverTip({ tip, children }: { tip: string; children: ReactNode }) {
   );
 }
 
-function ResumeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M14 3.5V9h5" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
 function InterviewIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -838,21 +799,20 @@ function InterviewIcon() {
   );
 }
 
+function LinkIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function CopyIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="8" y="8" width="11" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
       <path d="M5 15.5V5.5A1.5 1.5 0 0 1 6.5 4H15" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 4v10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="m8 10 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5 18h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }

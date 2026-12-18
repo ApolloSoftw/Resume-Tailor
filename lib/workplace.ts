@@ -1,20 +1,6 @@
 import { isJobPlatformUrl } from "@/lib/employer/links";
 import { safeFetch } from "@/lib/employer/network";
 
-const BROAD_LOCATIONS = new Set([
-  "anywhere",
-  "canada",
-  "global",
-  "multiple locations",
-  "north america",
-  "remote",
-  "u.s.",
-  "united states",
-  "us",
-  "usa",
-  "worldwide",
-]);
-
 export function explicitWorkplace(text: string) {
   const lower = text
     .replace(/<[^>]+>/g, " ")
@@ -37,6 +23,7 @@ export function explicitWorkplace(text: string) {
     /\bfully remote\b/.test(lower) ||
     /remote work(?:ing)? arrangement/.test(lower) ||
     /\bremote opportunity\b/.test(lower) ||
+    /\bremote[- ]first\b/.test(lower) ||
     /\bwork from home\b/.test(lower) ||
     /\bwfh\b/.test(lower);
 
@@ -47,23 +34,22 @@ export function explicitWorkplace(text: string) {
   return "";
 }
 
-export function officeLocation(location: string) {
-  const value = location.trim();
-  if (!value || /\bremote\b/i.test(value)) return false;
-  const lower = value.toLowerCase().replace(/\./g, "");
-  if (BROAD_LOCATIONS.has(lower)) return false;
-  return /,/.test(value) || /\b[A-Z]{2}\b/.test(value);
+function workplaceFromLocation(location: string) {
+  const lower = location.toLowerCase();
+  if (/\bhybrid\b/.test(lower)) return "Hybrid";
+  if (/\bon-?site\b/.test(lower)) return "On-site";
+  if (/\bremote\b/.test(lower)) return "Fully remote";
+  return "";
 }
 
 export function resolveWorkplace(structured: string, text: string, location = "") {
   const explicit = explicitWorkplace(text);
+  const fromLocation = workplaceFromLocation(location);
   if (explicit === "Hybrid" || explicit === "On-site") return explicit;
+  if (fromLocation === "Hybrid" || fromLocation === "On-site") return fromLocation;
   if (structured === "Hybrid" || structured === "On-site") return structured;
-  if (explicit === "Fully remote") return "Fully remote";
-  if (structured === "Fully remote") {
-    if (officeLocation(location)) return "On-site";
-    return "Fully remote";
-  }
+  if (explicit === "Fully remote" || fromLocation === "Fully remote") return "Fully remote";
+  if (structured === "Fully remote") return "Fully remote";
   return structured || "Not specified";
 }
 

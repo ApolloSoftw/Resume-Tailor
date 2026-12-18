@@ -2,6 +2,7 @@ import { ProfileBid, type BidHistoryItem, type BidJob, type ResumeStyleOption } 
 import { normalizeBidStatus } from "@/lib/bid-status";
 import { asWorkHistory } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
+import { platformJobLink } from "@/lib/resume-job-link";
 import { redirect } from "next/navigation";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +14,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         resumeStyle: { select: { id: true, name: true } },
         jobProfiles: {
           orderBy: { bidDate: "desc" },
-          include: { jobUrl: { select: { company: true, role: true } } },
+          include: {
+            jobUrl: {
+              select: { company: true, role: true, platform: true, jobPlatformLink: true },
+            },
+          },
         },
       },
     }),
@@ -44,6 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     isoDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(bid.bidDate),
     company: bid.jobUrl.company,
     role: bid.jobUrl.role,
+    jobLink: platformJobLink(bid.jobUrl),
     status: normalizeBidStatus(bid.bidStatus),
     resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
     resumePdfLink: bid.resumePdfLink,

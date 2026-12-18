@@ -470,6 +470,39 @@ function listedAt(value: unknown) {
   return textOf(value);
 }
 
+function workplaceLabel(value: unknown) {
+  const text = textOf(value);
+  if (!text || /^urn:/i.test(text)) return "";
+  return text;
+}
+
+function workplaceFromLinkedIn(records: Record<string, unknown>[], job: Record<string, unknown>) {
+  const names = [
+    workplaceLabel(job.workplaceType),
+    workplaceLabel(job.formattedWorkplaceType),
+    workplaceLabel(asRecord(job.workplaceType)?.localizedName),
+    workplaceLabel(asRecord(job.formattedWorkplaceType)?.localizedName),
+  ];
+  const urns = new Set<string>();
+  for (const value of [job.workplaceTypes, job.workplaceTypeUrns, job.workplaceType]) {
+    const items = Array.isArray(value) ? value : [value];
+    for (const item of items) {
+      const urn = textOf(item) || textOf(asRecord(item)?.entityUrn) || textOf(asRecord(item)?.["*workplaceType"]);
+      if (/^urn:/i.test(urn)) urns.add(urn);
+      const nested = workplaceLabel(asRecord(item)?.localizedName) || workplaceLabel(item);
+      if (nested) names.push(nested);
+    }
+  }
+  for (const record of records) {
+    const type = textOf(record.$type);
+    const urn = textOf(record.entityUrn);
+    const name = workplaceLabel(record.localizedName) || workplaceLabel(record.name);
+    if (!name) continue;
+    if (/workplace/i.test(type) || (urn && urns.has(urn))) names.push(name);
+  }
+  return [...new Set(names.filter(Boolean))].join(" ");
+}
+
 function linkedinFromVoyager(payload: unknown): PlatformJob | null {
   const records = collectRecords(payload);
   let best: { score: number; record: Record<string, unknown>; title: string; description: string; location: string } | null = null;
@@ -487,19 +520,16 @@ function linkedinFromVoyager(payload: unknown): PlatformJob | null {
   }
   if (!best || best.score < 4) return null;
   const company = companyFromRecords(records, best.record);
-  const workplace = [
-    textOf(best.record.workplaceType),
-    textOf(best.record.formattedWorkplaceType),
-    ...(Array.isArray(best.record.workplaceTypes) ? best.record.workplaceTypes.map(textOf) : []),
-  ].join(" ");
+  const workplace = workplaceFromLinkedIn(records, best.record);
+  const labeled = remoteFromWorkplace(workplace);
   return blankPlatform({
     applyLinks: applyLinksFrom(records),
     title: best.title,
     company,
     location: best.location,
-    remote: best.record.workRemoteAllowed === true ? "Fully remote" : remoteFromWorkplace(workplace),
+    remote: labeled || (best.record.workRemoteAllowed === true ? "Fully remote" : ""),
     posted: listedAt(best.record.listedAt) || listedAt(best.record.originalListedAt),
-    text: [best.title, company, best.location, best.description].filter(Boolean).join("\n"),
+    text: [best.title, company, best.location, workplace, best.description].filter(Boolean).join("\n"),
   });
 }
 

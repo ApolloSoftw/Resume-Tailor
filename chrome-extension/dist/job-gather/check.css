@@ -56,6 +56,13 @@ main {
   padding: 20px 16px 24px;
 }
 
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 h1 {
   margin: 0;
   font: 34px/1.1 Georgia, "Times New Roman", serif;

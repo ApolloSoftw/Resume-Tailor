@@ -41,7 +41,7 @@ export async function PATCH(
   if ("techSkillIds" in body) {
     const requested = body.techSkillIds;
     if (!Array.isArray(requested) || requested.some((skillId) => typeof skillId !== "string")) {
-      return NextResponse.json({ error: "Choose tech skills." }, { status: 400 });
+      return NextResponse.json({ error: "Choose tech stacks." }, { status: 400 });
     }
     const techSkillIds = [...new Set(requested.map((skillId) => skillId.trim()).filter(Boolean))];
     const profile = await prisma.profile.findUnique({ where: { id }, select: { id: true } });
@@ -52,7 +52,7 @@ export async function PATCH(
       select: { id: true, name: true },
     });
     if (skills.length !== techSkillIds.length) {
-      return NextResponse.json({ error: "One of those tech skills was not found." }, { status: 404 });
+      return NextResponse.json({ error: "One of those tech stacks was not found." }, { status: 404 });
     }
     await prisma.$transaction([
       prisma.profileTechSkill.deleteMany({ where: { profileId: id } }),

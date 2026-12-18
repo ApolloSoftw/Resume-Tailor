@@ -240,7 +240,7 @@ async function replacePdf(token: string, fileId: string, bytes: Buffer) {
   return payload;
 }
 
-async function driveForAccount(accountId: string): Promise<DriveTarget> {
+export async function driveForAccount(accountId: string): Promise<DriveTarget> {
   const account = await prisma.account.findUnique({
     where: { id: accountId },
     include: { googleConnection: true },

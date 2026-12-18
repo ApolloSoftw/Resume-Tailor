@@ -9,6 +9,8 @@ const sheetNote = document.querySelector("#sheet-note");
 const sheetErrorRow = document.querySelector("#sheet-error-row");
 const sheetError = document.querySelector("#sheet-error");
 const retryButton = document.querySelector("#retry");
+const openSheetButton = document.querySelector("#open-sheet");
+const openSheetError = document.querySelector("#open-sheet-error");
 const checkForm = document.querySelector("#check-form");
 
 const fields = {
@@ -503,6 +505,35 @@ addButton.addEventListener("click", async () => {
     addButton.disabled = false;
     addButton.textContent = "Add";
     showError(error instanceof Error ? error.message : "Could not add this job.");
+  }
+});
+
+openSheetButton.addEventListener("click", async () => {
+  show(openSheetError, false);
+  openSheetButton.disabled = true;
+  openSheetButton.textContent = "Opening…";
+  const popup = window.open("about:blank", "_blank");
+  try {
+    const techSkillId = result?.techSkillId?.trim() || "";
+    const query = techSkillId ? `?techSkillId=${encodeURIComponent(techSkillId)}` : "";
+    const data = await api(session, `/api/jobgather/sheets${query}`);
+    const urls = (data.sheets || []).map((sheet) => sheet.url).filter(Boolean);
+    if (urls.length === 0) {
+      popup?.close();
+      openSheetError.textContent = "No profile has a URL sheet yet.";
+      show(openSheetError, true);
+      return;
+    }
+    if (popup) popup.location.href = urls[0];
+    else window.open(urls[0], "_blank", "noopener,noreferrer");
+    for (const url of urls.slice(1)) window.open(url, "_blank", "noopener,noreferrer");
+  } catch (error) {
+    popup?.close();
+    openSheetError.textContent = error instanceof Error ? error.message : "Could not open this Google Sheet.";
+    show(openSheetError, true);
+  } finally {
+    openSheetButton.disabled = false;
+    openSheetButton.textContent = "Google sheet";
   }
 });
 

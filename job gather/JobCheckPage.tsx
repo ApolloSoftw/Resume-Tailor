@@ -137,6 +137,8 @@ export function JobCheckPage({ userName }: { userName: string }) {
   const [manualUrl, setManualUrl] = useState("");
   const [manualError, setManualError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openingSheet, setOpeningSheet] = useState(false);
+  const [sheetOpenError, setSheetOpenError] = useState("");
 
   const avatar = useMemo(() => initials(userName), [userName]);
 
@@ -267,6 +269,36 @@ export function JobCheckPage({ userName }: { userName: string }) {
     }
   }
 
+  async function openUrlSheet() {
+    if (openingSheet) return;
+    setOpeningSheet(true);
+    setSheetOpenError("");
+    const popup = window.open("about:blank", "_blank");
+    try {
+      const techSkillId = result?.techSkillId?.trim() ?? "";
+      const query = techSkillId ? `?techSkillId=${encodeURIComponent(techSkillId)}` : "";
+      const response = await fetch(`/api/jobgather/sheets${query}`);
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        sheets?: Array<{ url?: string }>;
+      };
+      const urls = (data.sheets ?? []).map((sheet) => sheet.url).filter((url): url is string => Boolean(url));
+      if (!response.ok || urls.length === 0) {
+        popup?.close();
+        setSheetOpenError(data.error || "Could not open this Google Sheet.");
+        return;
+      }
+      if (popup) popup.location.href = urls[0];
+      else window.open(urls[0], "_blank", "noopener,noreferrer");
+      for (const url of urls.slice(1)) window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      popup?.close();
+      setSheetOpenError("Could not open this Google Sheet.");
+    } finally {
+      setOpeningSheet(false);
+    }
+  }
+
   async function onSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = PORTALS.jobgather.loginPath;
@@ -308,7 +340,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
 
       <section className="mx-auto max-w-4xl px-6 py-10">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="font-serif text-5xl tracking-tight">Job check</h1>
             <p className="mt-3 text-lg text-[#6d7b8a]">
               Check the requirements and add the job link.
@@ -321,9 +353,20 @@ export function JobCheckPage({ userName }: { userName: string }) {
           className="mt-8 rounded-2xl border border-[#e6dfd4] bg-white p-6 shadow-sm"
           onSubmit={onCheck}
         >
-          <label className="block text-lg font-semibold" htmlFor="job-link">
-            Job link
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-lg font-semibold" htmlFor="job-link">
+              Job link
+            </label>
+            <button
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              disabled={openingSheet}
+              onClick={() => void openUrlSheet()}
+            >
+              {openingSheet ? "Opening…" : "Google sheet"}
+            </button>
+          </div>
+          {sheetOpenError ? <p className="mt-2 text-sm text-red-700">{sheetOpenError}</p> : null}
           <div className="mt-3 flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
               <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#6d7b8a]">

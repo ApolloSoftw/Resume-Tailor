@@ -10,13 +10,13 @@ export async function POST(request: Request) {
   const body = (await request.json()) as { name?: string };
   const name = body.name?.trim() ?? "";
   if (!name) {
-    return NextResponse.json({ error: "Enter a skill name." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a stack name." }, { status: 400 });
   }
 
   const existing = await prisma.techSkill.findMany({ select: { name: true } });
   const duplicate = existing.some((skill) => skill.name.toLowerCase() === name.toLowerCase());
   if (duplicate) {
-    return NextResponse.json({ error: "That skill already exists." }, { status: 409 });
+    return NextResponse.json({ error: "That stack already exists." }, { status: 409 });
   }
 
   const last = await prisma.techSkill.findFirst({ orderBy: { sortOrder: "desc" } });
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ skill: { id: skill.id, name: skill.name, prompt: skill.basicPrompt } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "That skill already exists." }, { status: 409 });
+      return NextResponse.json({ error: "That stack already exists." }, { status: 409 });
     }
     throw error;
   }

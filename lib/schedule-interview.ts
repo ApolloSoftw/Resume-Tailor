@@ -1,4 +1,5 @@
 import { DriveActionError, uploadResumePdf } from "@/lib/google-resume-style";
+import { isAdminPermission } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { tailoredResumeFile } from "@/lib/resume-file";
 
@@ -10,7 +11,7 @@ export async function publishInterviewResume(id: string, options?: { bidDate?: D
       profile: {
         include: {
           resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
-          accountHold: { select: { accountId: true } },
+          accountHold: { include: { account: { select: { id: true, permission: true } } } },
         },
       },
     },
@@ -24,9 +25,9 @@ export async function publishInterviewResume(id: string, options?: { bidDate?: D
     return { resumePdfLink: existingLink };
   }
 
-  const accountId = bid.profile.accountHold?.accountId ?? "";
-  if (!accountId) {
-    return { error: "This profile is not held by an account with Google Drive.", status: 400 as const };
+  const holder = bid.profile.accountHold?.account;
+  if (!holder || !isAdminPermission(holder.permission)) {
+    return { error: "This profile is not assigned to an admin.", status: 400 as const };
   }
 
   const file = await tailoredResumeFile({
@@ -38,7 +39,7 @@ export async function publishInterviewResume(id: string, options?: { bidDate?: D
   if (!("pdf" in file)) return { error: file.error, status: file.status };
 
   try {
-    const uploaded = await uploadResumePdf(accountId, interviewPdfName(bid.profile.name, bid.jobUrl.company, bid.jobUrl.role, bid.id), file.pdf);
+    const uploaded = await uploadResumePdf(holder.id, interviewPdfName(bid.profile.name, bid.jobUrl.company, bid.jobUrl.role, bid.id), file.pdf);
     const saved = await prisma.jobProfile.update({
       where: { id },
       data: {

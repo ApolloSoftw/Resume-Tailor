@@ -34,7 +34,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   async function createSkill() {
     const name = draft.trim();
     if (!name) {
-      setError("Enter a skill name.");
+      setError("Enter a stack name.");
       return;
     }
     setPending(true);
@@ -47,7 +47,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
       });
       const data = (await response.json()) as { error?: string; skill?: TechSkillItem };
       if (!response.ok || !data.skill) {
-        setError(data.error || "Could not add this skill.");
+        setError(data.error || "Could not add this stack.");
         return;
       }
       setItems((current) => [...current, { ...(data.skill as TechSkillItem), prompt: data.skill?.prompt ?? "" }]);
@@ -63,7 +63,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   async function saveEdit(id: string) {
     const name = editName.trim();
     if (!name) {
-      setError("Enter a skill name.");
+      setError("Enter a stack name.");
       return;
     }
     setPending(true);
@@ -76,7 +76,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
       });
       const data = (await response.json()) as { error?: string; skill?: TechSkillItem };
       if (!response.ok || !data.skill) {
-        setError(data.error || "Could not save this skill.");
+        setError(data.error || "Could not save this stack.");
         return;
       }
       setItems((current) =>
@@ -131,7 +131,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
       const response = await fetch(`/api/admin/tech-skills/${id}`, { method: "DELETE" });
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
-        setError(data.error || "Could not delete this skill.");
+        setError(data.error || "Could not delete this stack.");
         return;
       }
       setItems((current) => current.filter((item) => item.id !== id));
@@ -146,7 +146,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-5xl tracking-tight">Tech skills</h1>
+        <h1 className="font-serif text-5xl tracking-tight">Tech stack</h1>
         {adding ? (
           <form
             className="flex flex-wrap items-center gap-2"
@@ -159,8 +159,8 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
               className="w-64 rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Skill name"
-              aria-label="Skill name"
+              placeholder="Stack name"
+              aria-label="Stack name"
               autoFocus
             />
             <button className={bordered} type="submit" disabled={pending}>
@@ -205,7 +205,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
                   className="w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722] sm:max-w-md"
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
-                  aria-label="Skill name"
+                  aria-label="Stack name"
                   autoFocus
                 />
                 <div className="flex gap-2">

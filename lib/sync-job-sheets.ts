@@ -2,6 +2,7 @@ import { withLock } from "@/lib/async-lock";
 import { scheduleBidDocuments } from "@/lib/generate-bid-documents";
 import { accessTokenForConnection } from "@/lib/google-oauth";
 import { appendProfileJobSheet } from "@/lib/google-job-sheet";
+import { isAdminPermission } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
@@ -37,62 +38,30 @@ async function syncJobSheet(
     needsRetry,
   });
 
-  const account = await prisma.account.findFirst({
-    where: {
-      OR: [{ id: signer.id }, { email: signer.email.toLowerCase() }],
-    },
-    include: { googleConnection: true },
-  });
-  if (!account) {
-    return savedOnly(
-      "Saved in the database.",
-      "Sign in with an account that holds profiles.",
-      true,
-    );
-  }
-
-  const connection = account.googleConnection;
-  const folderId = account.driveFolderId || connection?.folderId || "";
-  if (!connection) {
-    return savedOnly(
-      "Saved in the database.",
-      `${account.email} has no Google account connected.`,
-      true,
-    );
-  }
-  if (!folderId) {
-    return savedOnly(
-      "Saved in the database.",
-      `${account.email} has no destination folder.`,
-      true,
-    );
-  }
+  void signer;
 
   const profiles = await prisma.profile.findMany({
     where: {
       enabled: true,
       deletedStatus: false,
-      accountHold: { accountId: account.id },
+      accountHold: { isNot: null },
     },
     orderBy: { name: "asc" },
+    include: {
+      techSkills: { select: { techSkillId: true } },
+      accountHold: { include: { account: { include: { googleConnection: true } } } },
+    },
   });
+  const adminProfiles = profiles.filter((profile) => isAdminPermission(profile.accountHold?.account.permission));
   const matches = job.stack
-    ? await prisma.profile.findMany({
-        where: {
-          enabled: true,
-          deletedStatus: false,
-          accountHold: { accountId: account.id },
-          techSkills: { some: { techSkillId: job.stack } },
-        },
-        orderBy: { name: "asc" },
-      })
+    ? adminProfiles.filter((profile) => profile.techSkills.some((skill) => skill.techSkillId === job.stack))
     : [];
-  if (profiles.length === 0) {
-    return savedOnly("Saved in the database. This account holds no enabled profiles.");
+  if (adminProfiles.length === 0) {
+    return savedOnly("Saved in the database. No enabled profile is assigned to an admin.");
   }
   if (matches.length === 0) {
     return savedOnly(
-      "Saved in the database. No enabled profile held by this account matched this job's tech skill.",
+      "Saved in the database. No enabled profile assigned to an admin matched this job's tech stack.",
     );
   }
 
@@ -102,7 +71,7 @@ async function syncJobSheet(
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const tokenPromise = accessTokenForConnection(connection.refreshTokenEncrypted);
+  const drives = new Map<string, Promise<{ token: string; folderId: string } | { error: string }>>();
   const sheets: string[] = [];
   const failures: string[] = [];
   const skipped: string[] = [];
@@ -123,11 +92,15 @@ async function syncJobSheet(
       where: { jobUrlId_profileId: { jobUrlId, profileId: profile.id } },
     });
     if (existing?.status !== "synced") {
+      const drive = await adminDrive(profile.accountHold?.account, drives);
+      if ("error" in drive) {
+        failures.push(`${profile.name}: ${drive.error}`);
+        continue;
+      }
       try {
-        const token = await tokenPromise;
         await appendProfileJobSheet(
-          token,
-          folderId,
+          drive.token,
+          drive.folderId,
           sheetName,
           {
             date,
@@ -190,4 +163,34 @@ async function syncJobSheet(
     sheetError,
     needsRetry: failures.length > 0,
   };
+}
+
+function adminDrive(
+  account: {
+    id: string;
+    email: string;
+    driveFolderId: string;
+    googleConnection: { folderId: string; refreshTokenEncrypted: string } | null;
+  } | null | undefined,
+  cache: Map<string, Promise<{ token: string; folderId: string } | { error: string }>>,
+) {
+  if (!account) return Promise.resolve({ error: "This profile is not assigned to an admin." });
+  const cached = cache.get(account.id);
+  if (cached) return cached;
+  const pending = loadAdminDrive(account);
+  cache.set(account.id, pending);
+  return pending;
+}
+
+async function loadAdminDrive(account: {
+  email: string;
+  driveFolderId: string;
+  googleConnection: { folderId: string; refreshTokenEncrypted: string } | null;
+}) {
+  const connection = account.googleConnection;
+  const folderId = account.driveFolderId || connection?.folderId || "";
+  if (!connection) return { error: `${account.email} has no Google account connected.` };
+  if (!folderId) return { error: `${account.email} has no destination folder.` };
+  const token = await accessTokenForConnection(connection.refreshTokenEncrypted);
+  return { token, folderId };
 }

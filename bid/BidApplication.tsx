@@ -144,6 +144,9 @@ export function BidApplication({
   const [saveNote, setSaveNote] = useState("");
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingLetter, setDownloadingLetter] = useState(false);
+  const [openingSheet, setOpeningSheet] = useState(false);
+  const [sheetError, setSheetError] = useState("");
   const [generateError, setGenerateError] = useState("");
   const [answering, setAnswering] = useState(false);
   const [answerError, setAnswerError] = useState("");
@@ -181,6 +184,9 @@ export function BidApplication({
     setGenerateError("");
     setAnswerError("");
     setDownloading(false);
+    setDownloadingLetter(false);
+    setOpeningSheet(false);
+    setSheetError("");
   }, [currentJob?.id]);
 
   function showPreviousJob() {
@@ -304,6 +310,48 @@ export function BidApplication({
     }
   }
 
+  async function downloadCoverLetter() {
+    if (!currentJob || downloadingLetter || !hasCoverLetter) return;
+    setDownloadingLetter(true);
+    setGenerateError("");
+    try {
+      const response = await fetch(`/api/bid/results/${currentJob.id}/cover-letter`);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        setGenerateError(data.error || "Could not download this cover letter.");
+        return;
+      }
+      await saveResponseFile(response, `${person.name}-Cover-Letter.pdf`);
+    } catch {
+      setGenerateError("Could not download this cover letter.");
+    } finally {
+      setDownloadingLetter(false);
+    }
+  }
+
+  async function openProfileSheet() {
+    if (!person.id || openingSheet) return;
+    setOpeningSheet(true);
+    setSheetError("");
+    const popup = window.open("about:blank", "_blank");
+    try {
+      const response = await fetch(`/api/bid/profiles/${person.id}/sheet`);
+      const data = (await response.json().catch(() => ({}))) as { error?: string; url?: string };
+      if (!response.ok || !data.url) {
+        popup?.close();
+        setSheetError(data.error || "Could not open this Google Sheet.");
+        return;
+      }
+      if (popup) popup.location.href = data.url;
+      else window.open(data.url, "_blank", "noopener,noreferrer");
+    } catch {
+      popup?.close();
+      setSheetError("Could not open this Google Sheet.");
+    } finally {
+      setOpeningSheet(false);
+    }
+  }
+
   async function generateAnswer() {
     if (!currentJob || answering) return;
     const asked = question.trim();
@@ -386,12 +434,30 @@ export function BidApplication({
       </header>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-6 pb-12">
-        <h1 className="flex items-center gap-2 text-4xl font-bold tracking-tight">
-          <span aria-hidden="true" className="text-3xl">
-            ←
-          </span>
-          Bid application
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 text-4xl font-bold tracking-tight">
+            <span aria-hidden="true" className="text-3xl">
+              ←
+            </span>
+            Bid application
+          </h1>
+          <div className="flex flex-col items-end gap-2">
+            <button
+              type="button"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!person.id || openingSheet}
+              onClick={() => void openProfileSheet()}
+            >
+              <Icon>
+                <path d="M14 5h5v5" />
+                <path d="M19 5 10 14" />
+                <path d="M16 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4.5" />
+              </Icon>
+              {openingSheet ? "Opening…" : "Google sheet"}
+            </button>
+            {sheetError ? <p className="text-sm text-red-700">{sheetError}</p> : null}
+          </div>
+        </div>
 
         <div className="grid items-end gap-4 md:grid-cols-[220px_minmax(0,1fr)_auto]">
           <label className="block">
@@ -651,7 +717,7 @@ export function BidApplication({
                 disabled={!canGenerateResume || generating}
                 onClick={() => void generateResume()}
               >
-                {generating ? "Generating…" : hasResume ? "Generate cover letter" : "Generate resume"}
+                {generating ? "Generating…" : "Generate"}
               </button>
               <button
                 type="button"
@@ -664,18 +730,21 @@ export function BidApplication({
                   <path d="m8 10 4 4 4-4" />
                   <path d="M5 18h14" />
                 </Icon>
-                {downloading ? "Downloading…" : "Download"}
+                {downloading ? "Downloading…" : "Resume"}
               </button>
-              {hasCoverLetter ? (
-                <a
-                  className="inline-flex h-10 items-center rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold"
-                  href={coverLetterLink}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Cover letter
-                </a>
-              ) : null}
+              <button
+                type="button"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!hasCoverLetter || downloadingLetter}
+                onClick={() => void downloadCoverLetter()}
+              >
+                <Icon>
+                  <path d="M12 4v10" />
+                  <path d="m8 10 4 4 4-4" />
+                  <path d="M5 18h14" />
+                </Icon>
+                {downloadingLetter ? "Downloading…" : "Cover letter"}
+              </button>
             </div>
             {generateError ? <p className="text-sm text-red-700">{generateError}</p> : null}
           </div>

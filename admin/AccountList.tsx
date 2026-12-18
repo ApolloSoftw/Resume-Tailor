@@ -307,9 +307,11 @@ export function AccountList({ accounts }: { accounts: AccountItem[] }) {
                   <button className={bordered} type="button" onClick={() => void openDrive(account)}>
                     Google Drive
                   </button>
-                  <button className={bordered} type="button" onClick={() => void openArrange(account)}>
-                    Arrange profiles
-                  </button>
+                  {account.permission.includes("admin") ? (
+                    <button className={bordered} type="button" onClick={() => void openArrange(account)}>
+                      Arrange profiles
+                    </button>
+                  ) : null}
                   <button className={bordered} type="button" onClick={() => startEdit(account)}>
                     Edit
                   </button>

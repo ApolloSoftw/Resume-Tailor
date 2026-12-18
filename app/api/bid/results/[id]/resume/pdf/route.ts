@@ -1,3 +1,4 @@
+import { profileHeldByAdmin } from "@/lib/profile-admin";
 import { tailoredResumeFile } from "@/lib/resume-file";
 import { contentDisposition } from "@/lib/resume-pdf";
 import { prisma } from "@/lib/prisma";
@@ -12,22 +13,18 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const account = await prisma.account.findFirst({
-    where: { OR: [{ id: auth.id }, { email: auth.email }] },
-    select: { id: true },
-  });
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
     include: {
       profile: {
         include: {
-          accountHold: { select: { accountId: true } },
+          accountHold: { select: { account: { select: { permission: true } } } },
           resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
         },
       },
     },
   });
-  if (!account || !bid || bid.profile.accountHold?.accountId !== account.id || bid.profile.deletedStatus) {
+  if (!bid || !profileHeldByAdmin(bid.profile)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
 

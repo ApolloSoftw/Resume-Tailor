@@ -32,18 +32,18 @@ model TechSkill {
   updatedAt   DateTime           @updatedAt
   profiles    ProfileTechSkill[]
 
-  @@map("tech_skills")
+  @@map("tech_stacks")
 }
 
 model ProfileTechSkill {
   profileId   String    @map("profile_id")
-  techSkillId String    @map("tech_skill_id")
+  techSkillId String    @map("tech_stack_id")
   profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
   techSkill   TechSkill @relation(fields: [techSkillId], references: [id], onDelete: Cascade)
 
   @@id([profileId, techSkillId])
   @@index([techSkillId])
-  @@map("profile_tech_skills")
+  @@map("profile_tech_stacks")
 }
 
 model ResumeStyle {

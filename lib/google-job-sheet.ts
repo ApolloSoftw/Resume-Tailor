@@ -71,6 +71,11 @@ async function ensureFolder(token: string, parentId: string, name: string) {
   return created.id;
 }
 
+async function findUrlsFolderId(token: string, parentFolderId: string) {
+  const existing = await findChild(token, parentFolderId, "URLS", FOLDER_MIME);
+  return existing?.id ?? null;
+}
+
 async function urlsFolderId(token: string, parentFolderId: string) {
   const parentUrl = new URL(`https://www.googleapis.com/drive/v3/files/${parentFolderId}`);
   parentUrl.searchParams.set("fields", "id,name,mimeType,trashed");
@@ -209,6 +214,26 @@ function sheetHasJob(values: string[][], row: SheetJobRow) {
         sameJobPlatform(platform, row.platform),
     );
   });
+}
+
+export function profileSheetUrl(spreadsheetId: string) {
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+}
+
+export async function findProfileJobSheet(
+  token: string,
+  parentFolderId: string,
+  sheetName: string,
+  previousNames: string[] = [],
+) {
+  const folderId = await findUrlsFolderId(token, parentFolderId);
+  if (!folderId) return null;
+  const names = [sheetName, ...previousNames].filter((name, index, all) => name && all.indexOf(name) === index);
+  for (const name of names) {
+    const existing = await findChild(token, folderId, name, SHEET_MIME);
+    if (existing) return existing.id;
+  }
+  return null;
 }
 
 export async function appendProfileJobSheet(

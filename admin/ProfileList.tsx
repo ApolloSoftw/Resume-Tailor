@@ -113,7 +113,7 @@ export function ProfileList({
         techSkills?: TechSkillOption[];
       };
       if (!response.ok || !data.techSkills) {
-        setPickerError(data.error || "Could not save these tech skills.");
+        setPickerError(data.error || "Could not save these tech stacks.");
         return;
       }
       setItems((current) =>
@@ -157,7 +157,7 @@ export function ProfileList({
             <p className="mt-1 font-medium leading-5 break-words">
               {profile.techSkills.length > 0
                 ? profile.techSkills.map((skill) => skill.name).join(", ")
-                : "No tech skill"}
+                : "No tech stack"}
             </p>
           </div>
 
@@ -234,7 +234,7 @@ export function ProfileList({
           <p className="mt-1 text-sm text-[#6d7b8a]">{picker.name}</p>
           <div className="mt-5 space-y-2">
             {skills.length === 0 ? (
-              <p className="text-sm text-[#6d7b8a]">No tech skills yet.</p>
+              <p className="text-sm text-[#6d7b8a]">No tech stacks yet.</p>
             ) : (
               skills.map((skill) => {
                 const checked = selectedSkillIds.includes(skill.id);

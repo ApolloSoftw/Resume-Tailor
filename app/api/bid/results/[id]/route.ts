@@ -1,4 +1,5 @@
 import { BID_STATUSES } from "@/lib/bid-status";
+import { profileHeldByAdmin } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { publishInterviewResume } from "@/lib/schedule-interview";
@@ -17,15 +18,18 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "Choose Pending, Success, Failed, Expired, or Scheduled interview." }, { status: 400 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { OR: [{ id: auth.id }, { email: auth.email }] },
-    select: { id: true },
-  });
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
-    include: { profile: { select: { accountHold: { select: { accountId: true } } } } },
+    include: {
+      profile: {
+        select: {
+          deletedStatus: true,
+          accountHold: { select: { account: { select: { permission: true } } } },
+        },
+      },
+    },
   });
-  if (!account || !bid || bid.profile.accountHold?.accountId !== account.id) {
+  if (!bid || !profileHeldByAdmin(bid.profile)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
   if (bid.bidStatus !== "pending") {

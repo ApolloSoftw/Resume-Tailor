@@ -9,7 +9,7 @@ const TABS = [
   { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/analyze", label: "Analyze" },
   { href: "/admin/profiles", label: "Profiles" },
-  { href: "/admin/tech-skills", label: "Tech skills" },
+  { href: "/admin/tech-skills", label: "Tech stack" },
   { href: "/admin/resume-styles", label: "Resume & Cover letter" },
   { href: "/admin/team", label: "Team members" },
   { href: "/admin/accounts", label: "Permission" },

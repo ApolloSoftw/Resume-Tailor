@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     ? await prisma.techSkill.findUnique({ where: { id: requestedSkillId }, select: { id: true } })
     : null;
   if (requestedSkillId && !skill) {
-    return NextResponse.json({ error: "That tech skill was not found." }, { status: 400 });
+    return NextResponse.json({ error: "That tech stack was not found." }, { status: 400 });
   }
 
   const saved = await enqueueJobAdd(async () => {

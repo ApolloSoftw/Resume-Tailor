@@ -26,7 +26,7 @@ export async function PATCH(
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-        return NextResponse.json({ error: "That skill was not found." }, { status: 404 });
+        return NextResponse.json({ error: "That stack was not found." }, { status: 404 });
       }
       throw error;
     }
@@ -34,7 +34,7 @@ export async function PATCH(
 
   const name = body.name?.trim() ?? "";
   if (!name) {
-    return NextResponse.json({ error: "Enter a skill name." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a stack name." }, { status: 400 });
   }
 
   const existing = await prisma.techSkill.findMany({ select: { id: true, name: true } });
@@ -42,7 +42,7 @@ export async function PATCH(
     (skill) => skill.id !== id && skill.name.toLowerCase() === name.toLowerCase(),
   );
   if (duplicate) {
-    return NextResponse.json({ error: "That skill already exists." }, { status: 409 });
+    return NextResponse.json({ error: "That stack already exists." }, { status: 409 });
   }
 
   try {
@@ -53,10 +53,10 @@ export async function PATCH(
     return NextResponse.json({ skill: { id: skill.id, name: skill.name } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-      return NextResponse.json({ error: "That skill was not found." }, { status: 404 });
+      return NextResponse.json({ error: "That stack was not found." }, { status: 404 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "That skill already exists." }, { status: 409 });
+      return NextResponse.json({ error: "That stack already exists." }, { status: 409 });
     }
     throw error;
   }
@@ -74,7 +74,7 @@ export async function DELETE(
     await prisma.techSkill.delete({ where: { id } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-      return NextResponse.json({ error: "That skill was not found." }, { status: 404 });
+      return NextResponse.json({ error: "That stack was not found." }, { status: 404 });
     }
     throw error;
   }

@@ -1,5 +1,5 @@
 import { DriveActionError, downloadDriveFile } from "@/lib/google-resume-style";
-import { buildTailoredResumePdf } from "@/lib/resume-pdf";
+import { buildCoverLetterPdf, buildTailoredResumePdf, type CoverLetterProfile } from "@/lib/resume-pdf";
 
 export async function tailoredResumeFile(input: {
   resumeJson: string;
@@ -22,6 +22,32 @@ export async function tailoredResumeFile(input: {
     return built;
   } catch (error) {
     const message = error instanceof DriveActionError ? error.message : "Could not build this resume PDF.";
+    return { error: message, status: 502 as const };
+  }
+}
+
+export async function tailoredCoverLetterFile(input: {
+  coverLetterJson: string;
+  styleConnectionId: string;
+  styleFileId: string;
+  profile: CoverLetterProfile;
+  dateLabel: string;
+}) {
+  const coverLetterJson = input.coverLetterJson.trim();
+  if (!coverLetterJson || coverLetterJson.toLowerCase() === "none") {
+    return { error: "Generate a cover letter before downloading it.", status: 400 as const };
+  }
+  if (!input.styleFileId) {
+    return { error: "Choose a resume style for this profile.", status: 400 as const };
+  }
+  try {
+    const styleBytes = await downloadDriveFile(input.styleConnectionId, input.styleFileId);
+    if (!styleBytes) return { error: "The selected resume style could not be loaded.", status: 502 as const };
+    const built = await buildCoverLetterPdf(coverLetterJson, styleBytes, input.profile, input.dateLabel);
+    if ("error" in built) return { error: built.error, status: 400 as const };
+    return built;
+  } catch (error) {
+    const message = error instanceof DriveActionError ? error.message : "Could not build this cover letter PDF.";
     return { error: message, status: 502 as const };
   }
 }

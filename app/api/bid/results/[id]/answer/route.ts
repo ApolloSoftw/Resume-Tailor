@@ -1,4 +1,5 @@
 import { generateBidAnswer } from "@/lib/bid-answer";
+import { profileHeldByAdmin } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { jobPostingText } from "@/lib/resume-generate";
@@ -19,18 +20,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "Enter a question." }, { status: 400 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { OR: [{ id: auth.id }, { email: auth.email }] },
-    select: { id: true },
-  });
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
     include: {
       jobUrl: true,
-      profile: { include: { accountHold: { select: { accountId: true } } } },
+      profile: {
+        include: { accountHold: { select: { account: { select: { permission: true } } } } },
+      },
     },
   });
-  if (!account || !bid || bid.profile.accountHold?.accountId !== account.id || bid.profile.deletedStatus) {
+  if (!bid || !profileHeldByAdmin(bid.profile)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
 

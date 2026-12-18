@@ -74,6 +74,47 @@ export function resumeDownloadName(profileName: string) {
   return `${cleaned || "Profile"}-Resume.pdf`;
 }
 
+export function coverLetterDownloadName(profileName: string) {
+  const cleaned = profileName.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${cleaned || "Profile"}-Cover-Letter.pdf`;
+}
+
+export type CoverLetterDocument = {
+  company: string;
+  role: string;
+  greeting: string;
+  paragraphs: string[];
+  closing: string;
+};
+
+export type CoverLetterProfile = {
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedin: string;
+};
+
+export function parseCoverLetterJson(raw: string): CoverLetterDocument | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/, "").trim());
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const record = data as Record<string, unknown>;
+  const paragraphs = stringList(record.paragraphs);
+  if (paragraphs.length === 0) return null;
+  return {
+    company: text(record.company),
+    role: text(record.role),
+    greeting: text(record.greeting) || "Dear Hiring Manager,",
+    paragraphs,
+    closing: text(record.closing) || "Sincerely,",
+  };
+}
+
 export function contentDisposition(filename: string) {
   const ascii = filename.replace(/[^\x20-\x7E]/g, "").replace(/"/g, "") || "Resume.pdf";
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
@@ -129,6 +170,19 @@ export async function buildTailoredResumePdf(json: string, stylePdf: Buffer, pro
   const theme = await extractResumeTheme(stylePdf);
   const pdf = await renderResumePdf(resumeHtml(resume, theme));
   return { pdf, filename: resumeDownloadName(profileName) };
+}
+
+export async function buildCoverLetterPdf(
+  json: string,
+  stylePdf: Buffer,
+  profile: CoverLetterProfile,
+  dateLabel: string,
+) {
+  const letter = parseCoverLetterJson(json);
+  if (!letter) return { error: "The saved cover letter could not be read." };
+  const theme = await extractResumeTheme(stylePdf);
+  const pdf = await renderResumePdf(coverLetterHtml(letter, profile, dateLabel, theme));
+  return { pdf, filename: coverLetterDownloadName(profile.name) };
 }
 
 async function extractResumeTheme(bytes: Buffer): Promise<ResumeTheme> {
@@ -381,6 +435,43 @@ ${sections.join("\n")}
 
 function section(title: string, body: string) {
   return `<section><h2>${esc(title)}</h2>${body}</section>`;
+}
+
+function coverLetterHtml(letter: CoverLetterDocument, profile: CoverLetterProfile, dateLabel: string, theme: ResumeTheme) {
+  const contact = [profile.location, profile.email, profile.phone, profile.linkedin]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" | ");
+  const recipient = [letter.company, letter.role].filter(Boolean).map((part) => `<p>${esc(part)}</p>`).join("");
+  const paragraphs = letter.paragraphs.map((paragraph) => `<p class="letter">${esc(paragraph)}</p>`).join("");
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+${fontCss(theme.font)}
+@page { size: letter; }
+html, body { margin: 0; padding: 0; background: #fff; color: ${theme.bodyColor}; font-family: ${fontStack(theme.font)}; font-size: ${theme.bodySize}pt; line-height: 1.4; }
+h1 { margin: 0; color: ${theme.nameColor}; font-size: ${theme.nameSize}pt; font-weight: 700; line-height: 1.15; }
+.contact { margin: 1pt 0 0; color: ${theme.mutedColor}; font-size: ${theme.contactSize}pt; }
+.rule { border: 0; border-top: ${theme.headerRuleWidth}pt solid ${theme.headerRuleColor}; margin: 8pt 0 12pt; }
+p { margin: 0 0 8pt; }
+.meta { color: ${theme.mutedColor}; }
+.letter { margin: 0 0 10pt; }
+</style>
+</head>
+<body>
+<h1>${esc(profile.name)}</h1>
+${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
+<hr class="rule" />
+${dateLabel ? `<p class="meta">${esc(dateLabel)}</p>` : ""}
+${recipient}
+<p>${esc(letter.greeting)}</p>
+${paragraphs}
+<p>${esc(letter.closing)}</p>
+<p>${esc(profile.name)}</p>
+</body>
+</html>`;
 }
 
 const fontCssCache = new Map<string, string>();
