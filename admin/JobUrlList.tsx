@@ -1,6 +1,6 @@
 "use client";
 
-import { IconAction, PencilIcon, TrashIcon } from "@/admin/icon-actions";
+import { CopyIcon, HoverTip, IconAction, iconButtonClass, PencilIcon, TrashIcon } from "@/admin/icon-actions";
 import { useMemo, useState } from "react";
 
 export type JobUrlItem = {
@@ -10,12 +10,13 @@ export type JobUrlItem = {
   companyApplicationLink: string;
   company: string;
   role: string;
-  jobPlatformLink: string;
+  platformJobUrl: string;
   stack: string;
   stackName: string;
   remote: string;
   clearanceStatus: string;
   jobPostedDate: string;
+  finderName: string;
 };
 
 type SkillOption = { id: string; name: string };
@@ -44,11 +45,16 @@ const emptyDraft: Draft = {
   jobPostedDate: "",
 };
 
+const PAGE_SIZE = 20;
+
 const bordered =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
 
 const fieldClass =
   "w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
+
+const pageButtonClass =
+  "inline-flex h-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-3 font-medium disabled:opacity-40";
 
 function draftFromJob(job: JobUrlItem): Draft {
   return {
@@ -56,12 +62,18 @@ function draftFromJob(job: JobUrlItem): Draft {
     role: job.role,
     platform: job.platform,
     companyApplicationLink: job.companyApplicationLink,
-    jobPlatformLink: job.jobPlatformLink,
+    jobPlatformLink: job.platformJobUrl,
     stack: job.stack,
     remote: job.remote,
     clearanceStatus: job.clearanceStatus,
     jobPostedDate: job.jobPostedDate,
   };
+}
+
+function formatAdded(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function JobUrlList({
@@ -73,22 +85,29 @@ export function JobUrlList({
 }) {
   const [items, setItems] = useState(jobs);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return items;
     return items.filter((job) =>
-      [job.company, job.role, job.platform, job.companyApplicationLink, job.jobPlatformLink, job.stackName]
+      [job.company, job.role, job.platform, job.companyApplicationLink, job.stackName, job.finderName]
         .join(" ")
         .toLowerCase()
         .includes(needle),
     );
   }, [items, query]);
+
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = visible.slice(start, start + PAGE_SIZE);
 
   function startAdd() {
     setError("");
@@ -111,6 +130,19 @@ export function JobUrlList({
     setError("");
   }
 
+  async function copyPlatformLink(job: JobUrlItem) {
+    const text = job.platformJobUrl.trim();
+    if (!text) return;
+    setError("");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(job.id);
+      window.setTimeout(() => setCopiedId((current) => (current === job.id ? "" : current)), 1200);
+    } catch {
+      setError("Could not copy this job platform link.");
+    }
+  }
+
   async function save() {
     setPending(true);
     setError("");
@@ -130,6 +162,7 @@ export function JobUrlList({
         if (editingId) return current.map((item) => (item.id === saved.id ? saved : item));
         return [saved, ...current];
       });
+      setPage(1);
       cancelForm();
     } catch {
       setError("Network error. Please try again.");
@@ -179,8 +212,11 @@ export function JobUrlList({
         <input
           className={`${fieldClass} max-w-md`}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search company, role, or link"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
+          placeholder="Search company, role, seeker, or link"
           aria-label="Search job URLs"
         />
       </div>
@@ -249,37 +285,107 @@ export function JobUrlList({
         </form>
       ) : null}
 
-      <ul className="mt-8 space-y-3">
-        {visible.map((job) => (
-          <li key={job.id} className="rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <p className="font-medium">{job.role || "Untitled role"}</p>
-                <p className="mt-1 text-sm text-[#6d7b8a]">
-                  {[job.company || "Unknown company", job.platform, job.stackName].filter(Boolean).join(" · ")}
-                </p>
-                {job.companyApplicationLink ? (
-                  <a className="mt-2 block truncate text-sm text-[#d35400]" href={job.companyApplicationLink} target="_blank" rel="noreferrer">
-                    {job.companyApplicationLink}
-                  </a>
-                ) : null}
-                {job.jobPlatformLink ? (
-                  <p className="mt-1 truncate text-sm text-[#6d7b8a]">{job.jobPlatformLink}</p>
-                ) : null}
-              </div>
-              <div className="flex gap-2">
-                <IconAction tip="Edit" disabled={pending} onClick={() => startEdit(job)}>
-                  <PencilIcon />
-                </IconAction>
-                <IconAction tip="Delete" disabled={pending} onClick={() => void remove(job)}>
-                  <TrashIcon />
-                </IconAction>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {visible.length === 0 ? <p className="mt-8 text-sm text-[#6d7b8a]">No job URLs match this search.</p> : null}
+      <div className="mt-8 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
+        <table className="w-full min-w-[72rem] text-left text-sm">
+          <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
+            <tr>
+              <th className="px-4 py-3 font-medium">Added</th>
+              <th className="px-4 py-3 font-medium">Company</th>
+              <th className="px-4 py-3 font-medium">Role</th>
+              <th className="px-4 py-3 font-medium">Platform</th>
+              <th className="px-4 py-3 font-medium">Job URL</th>
+              <th className="px-4 py-3 font-medium">Sought by</th>
+              <th className="px-4 py-3 font-medium">Stack</th>
+              <th className="px-4 py-3 font-medium">Platform link</th>
+              <th className="px-4 py-3 font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.length === 0 ? (
+              <tr>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={9}>
+                  {items.length === 0 ? "No job URLs saved yet." : "No job URLs match this search."}
+                </td>
+              </tr>
+            ) : (
+              pageRows.map((job) => (
+                <tr key={job.id} className="border-b border-[#f3eee7] last:border-b-0">
+                  <td className="px-4 py-3 whitespace-nowrap">{formatAdded(job.addedAt)}</td>
+                  <td className="px-4 py-3">{job.company || "—"}</td>
+                  <td className="px-4 py-3">{job.role || "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{job.platform || "—"}</td>
+                  <td className="max-w-[18rem] px-4 py-3">
+                    {job.companyApplicationLink ? (
+                      <a className="block truncate text-[#d35400]" href={job.companyApplicationLink} target="_blank" rel="noreferrer" title={job.companyApplicationLink}>
+                        {job.companyApplicationLink}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">{job.finderName || "—"}</td>
+                  <td className="px-4 py-3">{job.stackName || "—"}</td>
+                  <td className="px-4 py-3">
+                    {job.platformJobUrl ? (
+                      <HoverTip tip={copiedId === job.id ? "Copied" : "Copy platform link"}>
+                        <button
+                          className={iconButtonClass}
+                          type="button"
+                          aria-label="Copy platform link"
+                          disabled={pending}
+                          onClick={() => void copyPlatformLink(job)}
+                        >
+                          <CopyIcon />
+                        </button>
+                      </HoverTip>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-2">
+                      <IconAction tip="Edit" disabled={pending} onClick={() => startEdit(job)}>
+                        <PencilIcon />
+                      </IconAction>
+                      <IconAction tip="Delete" disabled={pending} onClick={() => void remove(job)}>
+                        <TrashIcon />
+                      </IconAction>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 flex flex-col gap-3 text-sm text-[#3f4a55] sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          {visible.length === 0
+            ? "0 job URLs"
+            : `${start + 1}–${start + pageRows.length} of ${visible.length}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            Previous
+          </button>
+          <span className="tabular-nums">
+            {currentPage} / {pageCount}
+          </span>
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage >= pageCount}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

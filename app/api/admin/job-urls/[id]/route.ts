@@ -1,19 +1,10 @@
-import { parseAdminJobUrlInput, serializeAdminJobUrl } from "@/lib/admin-job-url";
+import { parseAdminJobUrlInput, serializeOneAdminJobUrl } from "@/lib/admin-job-url";
 import { jobActivityDetail, recordActivity } from "@/lib/activity";
 import { findDuplicateJob } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
-
-async function stackName(stackId: string) {
-  if (!stackId) return "";
-  const skill = await prisma.techSkill.findUnique({
-    where: { id: stackId },
-    select: { name: true },
-  });
-  return skill?.name ?? "";
-}
 
 export async function PATCH(
   request: Request,
@@ -63,7 +54,7 @@ export async function PATCH(
       detail: jobActivityDetail(job.company, job.role),
     });
     return NextResponse.json({
-      job: serializeAdminJobUrl(job, await stackName(job.stack)),
+      job: await serializeOneAdminJobUrl(job),
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

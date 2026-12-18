@@ -1,18 +1,9 @@
-import { parseAdminJobUrlInput, serializeAdminJobUrl } from "@/lib/admin-job-url";
+import { parseAdminJobUrlInput, serializeAdminJobUrls, serializeOneAdminJobUrl } from "@/lib/admin-job-url";
 import { recordActivity, jobActivityDetail } from "@/lib/activity";
 import { findDuplicateJob } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
-
-async function stackName(stackId: string) {
-  if (!stackId) return "";
-  const skill = await prisma.techSkill.findUnique({
-    where: { id: stackId },
-    select: { name: true },
-  });
-  return skill?.name ?? "";
-}
 
 export async function GET() {
   const auth = await requirePortal("ADMIN");
@@ -25,7 +16,7 @@ export async function GET() {
   const names = new Map(skills.map((skill) => [skill.id, skill.name]));
 
   return NextResponse.json({
-    jobs: jobs.map((job) => serializeAdminJobUrl(job, names.get(job.stack) ?? "")),
+    jobs: await serializeAdminJobUrls(jobs, names),
   });
 }
 
@@ -75,6 +66,6 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json({
-    job: serializeAdminJobUrl(job, await stackName(job.stack)),
+    job: await serializeOneAdminJobUrl(job),
   });
 }
