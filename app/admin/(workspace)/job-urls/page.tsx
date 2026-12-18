@@ -1,5 +1,5 @@
 import { JobUrlList } from "@/admin/JobUrlList";
-import { serializeAdminJobUrl } from "@/lib/admin-job-url";
+import { serializeAdminJobUrls } from "@/lib/admin-job-url";
 import { prisma } from "@/lib/prisma";
 
 export default async function Page() {
@@ -12,10 +12,5 @@ export default async function Page() {
   ]);
   const names = new Map(skills.map((skill) => [skill.id, skill.name]));
 
-  return (
-    <JobUrlList
-      skills={skills}
-      jobs={jobs.map((job) => serializeAdminJobUrl(job, names.get(job.stack) ?? ""))}
-    />
-  );
+  return <JobUrlList skills={skills} jobs={await serializeAdminJobUrls(jobs, names)} />;
 }
