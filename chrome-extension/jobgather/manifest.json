@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Job Gather",
-  "version": "0.2.13",
-  "description": "Check and add the current job page with the local Job Gather app.",
+  "version": "0.2.14",
+  "description": "Check and add the current job page with the Job Gather app.",
   "background": {
     "service_worker": "background.js"
   },
@@ -32,6 +32,7 @@
   "content_scripts": [
     {
       "matches": [
+        "https://resume.apollosoftw.com/*",
         "http://localhost:3000/*",
         "http://127.0.0.1:3000/*"
       ],
@@ -42,6 +43,7 @@
     }
   ],
   "host_permissions": [
+    "https://resume.apollosoftw.com/*",
     "http://localhost:3000/*",
     "http://127.0.0.1:3000/*",
     "https://www.linkedin.com/*",

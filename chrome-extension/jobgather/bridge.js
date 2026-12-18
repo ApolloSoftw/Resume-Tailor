@@ -1,4 +1,8 @@
-const origins = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
+const origins = new Set([
+  "https://resume.apollosoftw.com",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+]);
 
 window.addEventListener("message", (event) => {
   if (event.source !== window || !origins.has(event.origin)) return;

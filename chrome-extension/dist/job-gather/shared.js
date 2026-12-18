@@ -1,10 +1,20 @@
-const DEFAULT_SERVER = "http://localhost:3000";
+const DEFAULT_SERVER = "https://resume.apollosoftw.com";
+const LEGACY_SERVERS = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
 
 async function loadSession() {
-  const stored = await chrome.storage.local.get(["server", "token"]);
+  const stored = await chrome.storage.local.get(["server", "token", "serverMigrated"]);
+  let saved = String(stored.server || "").replace(/\/$/, "");
+  let token = stored.token || "";
+  if (!stored.serverMigrated && (!saved || LEGACY_SERVERS.has(saved))) {
+    saved = DEFAULT_SERVER;
+    token = "";
+    await chrome.storage.local.set({ server: saved, token, serverMigrated: true });
+  } else if (!stored.serverMigrated) {
+    await chrome.storage.local.set({ serverMigrated: true });
+  }
   return {
-    server: String(stored.server || DEFAULT_SERVER).replace(/\/$/, ""),
-    token: stored.token || "",
+    server: saved || DEFAULT_SERVER,
+    token,
   };
 }
 
