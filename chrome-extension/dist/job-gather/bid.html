@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bid application</title>
+    <link rel="stylesheet" href="bid.css" />
+  </head>
+  <body>
+    <header>
+      <img class="mark" src="icons/icon48.png" alt="" />
+      <strong>Bid</strong>
+      <button id="sign-out" type="button">Sign out</button>
+      <span id="avatar" class="avatar" title=""></span>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>Bid application</h1>
+        <button id="open-sheet" type="button">Google sheet</button>
+      </div>
+      <p id="sheet-error" class="error" hidden></p>
+      <p id="load-error" class="error" hidden></p>
+
+      <label>
+        Date
+        <input id="date" type="date" />
+      </label>
+
+      <div class="job-row">
+        <label class="grow">
+          Job link <span id="job-count">0/0</span>
+          <input id="job-link" type="text" readonly />
+        </label>
+        <div class="actions">
+          <button id="prev" type="button">Prev</button>
+          <button id="next" type="button">Next</button>
+          <button id="go" type="button">Go</button>
+        </div>
+      </div>
+
+      <section>
+        <h2>Personal details</h2>
+        <div id="personal"></div>
+      </section>
+
+      <section>
+        <h2>Work history</h2>
+        <div id="work"></div>
+      </section>
+
+      <section>
+        <h2>Education</h2>
+        <div id="education"></div>
+      </section>
+
+      <section>
+        <h2>Resume</h2>
+        <div class="actions">
+          <button id="generate" type="button">Generate</button>
+          <button id="resume" type="button">Resume</button>
+          <button id="cover" type="button">Cover letter</button>
+        </div>
+        <p id="generate-error" class="error" hidden></p>
+      </section>
+
+      <section>
+        <h2>Questions and answers</h2>
+        <label>
+          Question
+          <input id="question" type="text" value="What is your experience with Java?" />
+        </label>
+        <button id="answer-generate" type="button">Generate answer</button>
+        <p id="answer-error" class="error" hidden></p>
+        <label>
+          Answer
+          <textarea id="answer" rows="4"></textarea>
+        </label>
+        <button id="copy-answer" type="button">Copy answer</button>
+      </section>
+
+      <section>
+        <h2>Bid result</h2>
+        <select id="status">
+          <option value="pending">Pending</option>
+          <option value="success">Success</option>
+          <option value="failed">Failed</option>
+          <option value="expired">Expired</option>
+          <option value="scheduled_interview">Scheduled interview</option>
+        </select>
+        <input id="reason" type="text" placeholder="Reason" hidden />
+        <div class="actions">
+          <button id="save" type="button">Save</button>
+          <span id="save-note"></span>
+        </div>
+      </section>
+      <p id="copied" class="note" hidden>Copied</p>
+    </main>
+    <script src="shared.js"></script>
+    <script src="bid.js"></script>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 const form = document.querySelector("#login-form");
 const serverInput = document.querySelector("#server");
+const roleInput = document.querySelector("#role");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const errorNote = document.querySelector("#error");
@@ -13,8 +14,9 @@ function showError(message) {
 loadSession().then(async (session) => {
   serverInput.value = session.server;
   if (session.token) {
-    await chrome.sidePanel.setOptions({ path: "check.html", enabled: true });
-    location.replace("check.html");
+    const path = homePath(session.token);
+    await chrome.sidePanel.setOptions({ path, enabled: true });
+    location.replace(path);
   }
 });
 
@@ -24,6 +26,7 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   submitButton.textContent = "Signing in…";
   const server = serverInput.value.trim().replace(/\/$/, "");
+  const role = roleInput.value === "BID" ? "BID" : "JOB_GATHER";
   try {
     const response = await fetch(`${server}/api/auth/login`, {
       method: "POST",
@@ -34,7 +37,7 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         email: emailInput.value.trim(),
         password: passwordInput.value,
-        role: "JOB_GATHER",
+        role,
       }),
     });
     const data = await response.json().catch(() => ({}));
@@ -43,11 +46,11 @@ form.addEventListener("submit", async (event) => {
       return;
     }
     await saveSession({ server, token: data.token });
-    location.href = "check.html";
+    location.href = homePath(data.token);
   } catch {
-    showError("Cannot reach the Job Gather app. Check the app address, then try again.");
+    showError("Cannot reach the app. Check the app address, then try again.");
   } finally {
     submitButton.disabled = false;
-    submitButton.textContent = "Enter Job Gather";
+    submitButton.textContent = "Sign in";
   }
 });

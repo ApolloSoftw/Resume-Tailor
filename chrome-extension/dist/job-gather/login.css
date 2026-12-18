@@ -70,7 +70,8 @@ label span {
   text-transform: uppercase;
 }
 
-input {
+input,
+select {
   width: 100%;
   border: 1px solid #d5cbbb;
   border-radius: 8px;
@@ -79,7 +80,8 @@ input {
   font: inherit;
 }
 
-input:focus {
+input:focus,
+select:focus {
   outline: 2px solid #102033;
   border-color: #102033;
 }
