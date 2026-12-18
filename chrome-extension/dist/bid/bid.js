@@ -26,6 +26,21 @@ const reasonInput = document.querySelector("#reason");
 const saveButton = document.querySelector("#save");
 const saveNote = document.querySelector("#save-note");
 const copiedNote = document.querySelector("#copied");
+const sectionToggles = {
+  personal: document.querySelector("#toggle-personal"),
+  work: document.querySelector("#toggle-work"),
+  education: document.querySelector("#toggle-education"),
+};
+const sectionBodies = {
+  personal,
+  work,
+  education,
+};
+const sectionLabels = {
+  personal: "personal details",
+  work: "work history",
+  education: "education",
+};
 
 let session = { server: DEFAULT_SERVER, token: "" };
 let profiles = [];
@@ -33,6 +48,11 @@ let jobs = [];
 let date = "";
 let jobIndex = 0;
 let busy = false;
+let copiedTimer = 0;
+const openSections = { personal: true, work: true, education: true };
+
+const eyeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></svg>`;
+const eyeOffIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21" /><path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" /><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" /><path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" /></svg>`;
 
 function show(element, visible) {
   element.hidden = !visible;
@@ -75,15 +95,36 @@ function hasCoverLetter(job) {
   return link !== "" && link.toLowerCase() !== "none";
 }
 
-async function copyText(value) {
+function linkedinLabel(url) {
+  return String(url || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+}
+
+function showCopied(event) {
+  copiedNote.style.left = `${event.clientX}px`;
+  copiedNote.style.top = `${Math.max(24, event.clientY - 12)}px`;
+  show(copiedNote, true);
+  window.clearTimeout(copiedTimer);
+  copiedTimer = window.setTimeout(() => show(copiedNote, false), 1200);
+}
+
+async function copyText(value, event) {
   const text = String(value || "").trim();
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    show(copiedNote, true);
-    setTimeout(() => show(copiedNote, false), 1200);
+    if (event) showCopied(event);
   } catch {
-    show(copiedNote, false);
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    if (copied && event) showCopied(event);
+    else show(copiedNote, false);
   }
 }
 
@@ -96,7 +137,7 @@ function detailButton(label, display, copyValue) {
   const value = document.createElement("span");
   value.textContent = display || "—";
   button.append(name, value);
-  button.addEventListener("click", () => void copyText(copyValue));
+  button.addEventListener("click", (event) => void copyText(copyValue, event));
   return button;
 }
 
@@ -105,11 +146,11 @@ function cellButton(value) {
   button.type = "button";
   button.className = "cell";
   button.textContent = value || "—";
-  button.addEventListener("click", () => void copyText(value));
+  button.addEventListener("click", (event) => void copyText(value, event));
   return button;
 }
 
-function renderRows(target, rows, empty) {
+function renderHistory(target, headings, rows, empty) {
   target.replaceChildren();
   if (rows.length === 0) {
     const note = document.createElement("p");
@@ -118,15 +159,28 @@ function renderRows(target, rows, empty) {
     target.append(note);
     return;
   }
-  const table = document.createElement("div");
-  table.className = "table";
+  const list = document.createElement("div");
+  list.className = "history";
   for (const values of rows) {
-    const row = document.createElement("div");
-    row.className = "row";
-    for (const value of values) row.append(cellButton(value));
-    table.append(row);
+    const item = document.createElement("div");
+    item.className = "history-item";
+    values.forEach((value, index) => {
+      item.append(detailButton(headings[index], value, value));
+    });
+    list.append(item);
   }
-  target.append(table);
+  target.append(list);
+}
+
+function renderSectionToggles() {
+  for (const key of Object.keys(openSections)) {
+    const open = openSections[key];
+    const button = sectionToggles[key];
+    button.innerHTML = open ? eyeOffIcon : eyeIcon;
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${sectionLabels[key]}`);
+    show(sectionBodies[key], open);
+  }
 }
 
 function render() {
@@ -156,20 +210,27 @@ function render() {
       detailButton("Phone", profile.phone, profile.phone),
       detailButton("Age", profile.age == null ? "" : String(profile.age), profile.age == null ? "" : String(profile.age)),
       detailButton("Address", profile.address, profile.address),
-      detailButton("LinkedIn profile", profile.linkedinUrl, profile.linkedinUrl),
+      detailButton(
+        "LinkedIn profile",
+        profile.linkedinUrl ? linkedinLabel(profile.linkedinUrl) : "",
+        profile.linkedinUrl,
+      ),
     );
   }
 
-  renderRows(
+  renderHistory(
     work,
+    ["Role", "Company", "Location", "Start date", "End date"],
     (profile?.workHistory || []).map((item) => [item.role, item.company, item.location, item.startDate, item.endDate]),
     "No work history yet.",
   );
-  renderRows(
+  renderHistory(
     education,
+    ["University name", "Degree", "Major", "Start date", "End date"],
     (profile?.education || []).map((item) => [item.university, item.degree, item.major, item.startDate, item.endDate]),
     "No education yet.",
   );
+  renderSectionToggles();
 
   const resumeReady = hasResume(job);
   const letterReady = hasCoverLetter(job);
@@ -400,7 +461,16 @@ answerButton.addEventListener("click", async () => {
   }
 });
 
-copyAnswerButton.addEventListener("click", () => void copyText(answerInput.value));
+copyAnswerButton.addEventListener("click", (event) => void copyText(answerInput.value, event));
+
+for (const key of Object.keys(sectionToggles)) {
+  sectionToggles[key].addEventListener("click", () => {
+    openSections[key] = !openSections[key];
+    renderSectionToggles();
+  });
+}
+
+renderSectionToggles();
 
 saveButton.addEventListener("click", async () => {
   const job = currentJob();
