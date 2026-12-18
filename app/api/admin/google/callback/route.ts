@@ -1,12 +1,13 @@
 import { exchangeGoogleCode, readGoogleState, saveGoogleConnection } from "@/lib/google-oauth";
+import { publicUrl } from "@/lib/public-url";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
   const auth = await requirePortal("ADMIN");
-  const back = new URL("/admin/google-drive", request.url);
+  const back = publicUrl(request, "/admin/google-drive");
   if (auth instanceof NextResponse) {
-    return NextResponse.redirect(new URL("/admin/login", request.url));
+    return NextResponse.redirect(publicUrl(request, "/admin/login"));
   }
 
   const url = new URL(request.url);

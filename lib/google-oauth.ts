@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { publicOrigin } from "@/lib/public-url";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import { SignJWT, jwtVerify } from "jose";
 
@@ -19,7 +20,7 @@ function authSecret() {
 }
 
 export function googleRedirectUri(request: Request) {
-  return `${new URL(request.url).origin}/api/admin/google/callback`;
+  return `${publicOrigin(request)}/api/admin/google/callback`;
 }
 
 export async function googleAppCredentials(): Promise<GoogleAppCredentials> {
