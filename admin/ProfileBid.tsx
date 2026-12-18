@@ -166,7 +166,7 @@ export function ProfileBid({
           <Link href="/admin/profiles" className="text-sm text-[#6d7b8a] hover:text-[#1c2740]">
             ← Profiles
           </Link>
-          <h1 className="mt-2 font-serif text-5xl tracking-tight">{profile.name}</h1>
+          <h1 className="mt-2 font-serif text-4xl tracking-tight">{profile.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {historyOpen ? (

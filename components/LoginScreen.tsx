@@ -53,7 +53,7 @@ export function LoginScreen({ portal }: { portal: Portal }) {
             Apollo Resume
           </p>
           <div>
-            <h1 className="max-w-md text-5xl leading-tight">{portal.title}</h1>
+            <h1 className="max-w-md text-4xl leading-tight">{portal.title}</h1>
             <p className="mt-5 max-w-md text-lg leading-8 text-[#d7cfc2]">
               {portal.subtitle}
             </p>
@@ -69,7 +69,7 @@ export function LoginScreen({ portal }: { portal: Portal }) {
             <p className="sans mb-2 text-xs tracking-[0.22em] uppercase lg:hidden">
               Apollo Resume
             </p>
-            <h2 className="text-3xl">Sign in</h2>
+            <h2 className="text-2xl">Sign in</h2>
             <p className="sans mt-2 text-sm text-[#4d6275]">
               Use your {portal.title.toLowerCase()} credentials.
             </p>

@@ -435,8 +435,8 @@ export function BidApplication({
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-6 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-2 text-4xl font-bold tracking-tight">
-            <span aria-hidden="true" className="text-3xl">
+          <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+            <span aria-hidden="true" className="text-2xl">
               ←
             </span>
             Bid application

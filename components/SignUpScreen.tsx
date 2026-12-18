@@ -42,7 +42,7 @@ export function SignUpScreen({ portal }: { portal: Portal }) {
         <section className="hidden flex-col justify-between p-12 lg:flex">
           <p className="sans text-xs tracking-[0.28em] uppercase text-[#c9a227]">Apollo Resume</p>
           <div>
-            <h1 className="max-w-md text-5xl leading-tight">Create an account</h1>
+            <h1 className="max-w-md text-4xl leading-tight">Create an account</h1>
             <p className="mt-5 max-w-md text-lg leading-8 text-[#d7cfc2]">
               An admin reviews each new account before it can sign in.
             </p>
@@ -56,7 +56,7 @@ export function SignUpScreen({ portal }: { portal: Portal }) {
             style={{ boxShadow: `0 24px 80px ${portal.accentSoft}` }}
           >
             <p className="sans mb-2 text-xs tracking-[0.22em] uppercase lg:hidden">Apollo Resume</p>
-            <h2 className="text-3xl">Sign up</h2>
+            <h2 className="text-2xl">Sign up</h2>
             <p className="sans mt-2 text-sm text-[#4d6275]">
               Enter your name, email, and password. An admin will approve the account.
             </p>

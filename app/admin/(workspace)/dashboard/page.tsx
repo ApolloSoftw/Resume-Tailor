@@ -43,7 +43,7 @@ export default async function DashboardPage() {
 
   return (
     <section>
-      <h1 className="font-serif text-5xl tracking-tight">Dashboard</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Dashboard</h1>
       <p className="mt-3 text-lg text-[#6d7b8a]">
         Bid status for each profile today, {newYorkDateLabel()}.
       </p>

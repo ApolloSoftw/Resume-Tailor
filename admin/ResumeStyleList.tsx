@@ -51,7 +51,7 @@ export function ResumeStyleList({
 
   return (
     <section>
-      <h1 className="font-serif text-5xl tracking-tight">Resume & Cover letter</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Resume & Cover letter</h1>
       <div className="mt-8 flex gap-6 border-b border-[#e6dfd4]" role="tablist" aria-label="Style type">
         {TABS.map((item) => {
           const selected = item.id === tab;

@@ -85,7 +85,7 @@ export function ApiKeyList({ items }: { items: ApiKeyItem[] }) {
 
   return (
     <section>
-      <h1 className="font-serif text-5xl tracking-tight">API keys</h1>
+      <h1 className="font-serif text-4xl tracking-tight">API keys</h1>
       <p className="mt-3 text-lg text-[#6d7b8a]">
         Current status for <span className={purposeLabel}>jobgather</span>, <span className={purposeLabel}>resume</span>, and{" "}
         <span className={purposeLabel}>QA</span>. Stored keys stay hidden.

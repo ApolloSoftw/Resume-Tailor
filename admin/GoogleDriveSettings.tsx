@@ -139,7 +139,7 @@ export function GoogleDriveSettings() {
 
   return (
     <section>
-      <h1 className="font-serif text-5xl tracking-tight">Google Drive</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Google Drive</h1>
       <p className="mt-3 max-w-2xl text-lg text-[#6d7b8a]">
         Connect Google accounts, choose a destination folder, and assign them to accounts. Drive access is limited to files this app creates and folders you pick.
       </p>

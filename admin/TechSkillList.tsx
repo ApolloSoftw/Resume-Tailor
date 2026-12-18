@@ -146,7 +146,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-serif text-5xl tracking-tight">Tech stack</h1>
+        <h1 className="font-serif text-4xl tracking-tight">Tech stack</h1>
         {adding ? (
           <form
             className="flex flex-wrap items-center gap-2"
