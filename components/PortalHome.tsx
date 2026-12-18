@@ -28,7 +28,7 @@ export function PortalHome({
         </div>
         <form action={logout}>
           <button
-            className="sans rounded-md px-4 py-2 text-sm font-semibold text-[#0b1c2c]"
+            className="sans whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold text-[#0b1c2c]"
             style={{ background: portal.accent }}
             type="submit"
           >
