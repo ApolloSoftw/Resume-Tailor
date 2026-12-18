@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "That profile was not found." }, { status: 404 });
   }
 
-  const sheet = await urlSheetForProfile(profile);
+  const sheet = await urlSheetForProfile(profile, auth.id);
   if ("error" in sheet) {
     return NextResponse.json({ error: sheet.error }, { status: sheet.status });
   }

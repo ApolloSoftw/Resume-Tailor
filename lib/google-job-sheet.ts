@@ -220,6 +220,16 @@ export function profileSheetUrl(spreadsheetId: string) {
   return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
 }
 
+export async function ensureProfileJobSheet(
+  token: string,
+  parentFolderId: string,
+  sheetName: string,
+  previousNames: string[] = [],
+) {
+  const folderId = await urlsFolderId(token, parentFolderId);
+  return ensureSheet(token, folderId, sheetName, previousNames);
+}
+
 export async function findProfileJobSheet(
   token: string,
   parentFolderId: string,
