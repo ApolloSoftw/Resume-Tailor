@@ -16,7 +16,7 @@ export type SheetSyncResult = {
 
 export function syncJobToSheets(
   jobUrlId: string,
-  signer: { id: string; email: string },
+  signer: { id: string; email: string; name?: string },
   already = true,
 ): Promise<SheetSyncResult | null> {
   return withLock(`job-sheet:${jobUrlId}`, () => syncJobSheet(jobUrlId, signer, already));
@@ -24,7 +24,7 @@ export function syncJobToSheets(
 
 async function syncJobSheet(
   jobUrlId: string,
-  signer: { id: string; email: string },
+  signer: { id: string; email: string; name?: string },
   already: boolean,
 ): Promise<SheetSyncResult | null> {
   const job = await prisma.jobUrl.findUnique({ where: { id: jobUrlId } });

@@ -1,5 +1,6 @@
 "use client";
 
+import { BlockIcon, CheckIcon, HoverTip, iconButtonClass, PencilIcon, TrashIcon } from "@/admin/icon-actions";
 import { useState } from "react";
 
 export type TeamMember = {
@@ -95,6 +96,34 @@ export function TeamList({ members }: { members: TeamMember[] }) {
     }
   }
 
+  async function setApproved(member: TeamMember, approved: boolean) {
+    if (member.approved === approved) return;
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/team/${member.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: member.name,
+          email: member.email,
+          password: member.password,
+          approved,
+        }),
+      });
+      const data = (await response.json()) as { error?: string; member?: TeamMember };
+      if (!response.ok || !data.member) {
+        setError(data.error || "Could not update this account.");
+        return;
+      }
+      setItems((current) => current.map((item) => (item.id === member.id ? data.member as TeamMember : item)));
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function remove(id: string) {
     setPending(true);
     setError("");
@@ -141,6 +170,11 @@ export function TeamList({ members }: { members: TeamMember[] }) {
       ) : null}
 
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
+      {items.some((member) => !member.approved) ? (
+        <p className="mt-4 text-sm text-[#3f4a55]">
+          {items.filter((member) => !member.approved).length} waiting for approval.
+        </p>
+      ) : null}
 
       <ul className="mt-8 space-y-3">
         {items.length === 0 ? (
@@ -148,7 +182,7 @@ export function TeamList({ members }: { members: TeamMember[] }) {
             No team members yet.
           </li>
         ) : null}
-        {items.map((member) => (
+        {[...items].sort((left, right) => Number(left.approved) - Number(right.approved)).map((member) => (
           <li key={member.id} className="rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4">
             {editingId === member.id ? (
               <MemberForm
@@ -190,12 +224,44 @@ export function TeamList({ members }: { members: TeamMember[] }) {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className={bordered} type="button" onClick={() => startEdit(member)}>
-                    Edit
-                  </button>
-                  <button className={bordered} type="button" disabled={pending} onClick={() => remove(member.id)}>
-                    Delete
-                  </button>
+                  <HoverTip tip="Approve">
+                    <button
+                      className={iconButtonClass}
+                      type="button"
+                      aria-label="Approve"
+                      disabled={pending || member.approved}
+                      onClick={() => void setApproved(member, true)}
+                    >
+                      <CheckIcon />
+                    </button>
+                  </HoverTip>
+                  <HoverTip tip="Not approve">
+                    <button
+                      className={iconButtonClass}
+                      type="button"
+                      aria-label="Not approve"
+                      disabled={pending || !member.approved}
+                      onClick={() => void setApproved(member, false)}
+                    >
+                      <BlockIcon />
+                    </button>
+                  </HoverTip>
+                  <HoverTip tip="Edit">
+                    <button className={iconButtonClass} type="button" aria-label="Edit" onClick={() => startEdit(member)}>
+                      <PencilIcon />
+                    </button>
+                  </HoverTip>
+                  <HoverTip tip="Delete">
+                    <button
+                      className={iconButtonClass}
+                      type="button"
+                      aria-label="Delete"
+                      disabled={pending}
+                      onClick={() => remove(member.id)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </HoverTip>
                 </div>
               </div>
             )}

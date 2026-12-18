@@ -117,6 +117,9 @@ export function LoginScreen({ portal }: { portal: Portal }) {
               >
                 {loading ? "Signing in…" : `Enter ${portal.title}`}
               </button>
+              <a className="block text-center text-sm font-semibold text-[#4d6275]" href={`/signup?portal=${portal.key}`}>
+                Create an account
+              </a>
             </form>
           </div>
         </section>

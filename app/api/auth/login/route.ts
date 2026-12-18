@@ -1,6 +1,7 @@
+import { recordActivity } from "@/lib/activity";
 import { asPermissions, permissionRoles } from "@/lib/account-permissions";
 import { createSession } from "@/lib/auth";
-import { PORTAL_ROLES, type PortalRole } from "@/lib/portals";
+import { PORTAL_ROLES, PORTALS, type PortalRole } from "@/lib/portals";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
@@ -42,6 +43,12 @@ export async function POST(request: Request) {
       name: account.name || account.email,
       role,
     });
+    await recordActivity({
+      actorId: account.id,
+      actorName: account.name || account.email,
+      action: "Signed in",
+      detail: portalTitle(role),
+    });
     return NextResponse.json(sessionResponse(request, token));
   }
 
@@ -63,8 +70,18 @@ export async function POST(request: Request) {
     name: user.name,
     role: user.role,
   });
+  await recordActivity({
+    actorId: user.id,
+    actorName: user.name,
+    action: "Signed in",
+    detail: portalTitle(user.role),
+  });
 
   return NextResponse.json(sessionResponse(request, token));
+}
+
+function portalTitle(role: PortalRole) {
+  return Object.values(PORTALS).find((portal) => portal.role === role)?.title ?? role;
 }
 
 function sessionResponse(request: Request, token: string) {

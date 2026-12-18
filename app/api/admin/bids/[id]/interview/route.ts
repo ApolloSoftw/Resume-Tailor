@@ -10,7 +10,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const published = await publishInterviewResume(id);
+  const published = await publishInterviewResume(id, { actor: auth });
   if ("error" in published) {
     return NextResponse.json({ error: published.error }, { status: published.status });
   }

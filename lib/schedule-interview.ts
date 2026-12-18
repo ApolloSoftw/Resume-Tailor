@@ -1,9 +1,13 @@
+import { recordActivity } from "@/lib/activity";
 import { DriveActionError, uploadResumePdf } from "@/lib/google-resume-style";
 import { isAdminPermission } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { tailoredResumeFile } from "@/lib/resume-file";
 
-export async function publishInterviewResume(id: string, options?: { bidDate?: Date }) {
+export async function publishInterviewResume(
+  id: string,
+  options?: { bidDate?: Date; actor?: { id: string; name: string }; detail?: string },
+) {
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
     include: {
@@ -50,6 +54,15 @@ export async function publishInterviewResume(id: string, options?: { bidDate?: D
       },
       select: { resumePdfLink: true },
     });
+    if (options?.actor) {
+      await recordActivity({
+        actorId: options.actor.id,
+        actorName: options.actor.name,
+        action: "Scheduled interview",
+        detail: options.detail || `${bid.profile.name} · ${[bid.jobUrl.company, bid.jobUrl.role].filter(Boolean).join(" — ")}`,
+        at: options.bidDate,
+      });
+    }
     return { resumePdfLink: saved.resumePdfLink };
   } catch (error) {
     const message = error instanceof DriveActionError ? error.message : "Could not save this resume PDF to Google Drive.";

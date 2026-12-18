@@ -1,5 +1,6 @@
 "use client";
 
+import { DriveIcon, IconAction, PencilIcon, ProfilesIcon, TrashIcon } from "@/admin/icon-actions";
 import { pickDriveFolder } from "@/admin/google-picker";
 import { useState } from "react";
 
@@ -304,20 +305,20 @@ export function AccountList({ accounts }: { accounts: AccountItem[] }) {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className={bordered} type="button" onClick={() => void openDrive(account)}>
-                    Google Drive
-                  </button>
+                  <IconAction tip="Google Drive" onClick={() => void openDrive(account)}>
+                    <DriveIcon />
+                  </IconAction>
                   {account.permission.includes("admin") ? (
-                    <button className={bordered} type="button" onClick={() => void openArrange(account)}>
-                      Arrange profiles
-                    </button>
+                    <IconAction tip="Arrange profiles" onClick={() => void openArrange(account)}>
+                      <ProfilesIcon />
+                    </IconAction>
                   ) : null}
-                  <button className={bordered} type="button" onClick={() => startEdit(account)}>
-                    Edit
-                  </button>
-                  <button className={bordered} type="button" disabled={pending} onClick={() => remove(account.id)}>
-                    Delete
-                  </button>
+                  <IconAction tip="Edit" onClick={() => startEdit(account)}>
+                    <PencilIcon />
+                  </IconAction>
+                  <IconAction tip="Delete" disabled={pending} onClick={() => remove(account.id)}>
+                    <TrashIcon />
+                  </IconAction>
                 </div>
               </div>
             )}

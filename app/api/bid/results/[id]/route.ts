@@ -1,3 +1,4 @@
+import { bidAction, jobActivityDetail, recordActivity } from "@/lib/activity";
 import { BID_STATUSES } from "@/lib/bid-status";
 import { profileHeldByAdmin } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +22,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
     include: {
+      jobUrl: { select: { company: true, role: true } },
       profile: {
         select: {
+          name: true,
           deletedStatus: true,
           accountHold: { select: { account: { select: { permission: true } } } },
         },
@@ -38,8 +41,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const reason = status === "failed" ? (body.reason ?? "").trim().slice(0, 2000) : "";
   const appliedAt = new Date();
+  const detail = jobActivityDetail(bid.jobUrl.company, bid.jobUrl.role, bid.profile.name);
   if (status === "scheduled_interview") {
-    const published = await publishInterviewResume(id, { bidDate: appliedAt });
+    const published = await publishInterviewResume(id, { bidDate: appliedAt, actor: auth, detail });
     if ("error" in published) {
       return NextResponse.json({ error: published.error }, { status: published.status });
     }
@@ -57,6 +61,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     data: { bidStatus: status, reason, bidDate: appliedAt },
     select: { id: true, bidStatus: true, reason: true, bidDate: true },
   });
+  const action = bidAction(saved.bidStatus);
+  if (action !== "Bid pending") {
+    await recordActivity({
+      actorId: auth.id,
+      actorName: auth.name,
+      action,
+      detail: reason ? `${detail} · ${reason}` : detail,
+      at: appliedAt,
+    });
+  }
 
   return NextResponse.json({
     id: saved.id,

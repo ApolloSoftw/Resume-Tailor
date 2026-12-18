@@ -1,3 +1,4 @@
+import { recordActivity } from "@/lib/activity";
 import { memberInput, memberSelect } from "@/lib/team-member";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -20,12 +21,21 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "Name, email, and password are required." }, { status: 400 });
   }
 
+  const current = await prisma.account.findUnique({ where: { id }, select: { approved: true, name: true, email: true } });
   try {
     const account = await prisma.account.update({
       where: { id },
       data: member,
       select: memberSelect,
     });
+    if (current && current.approved !== account.approved) {
+      await recordActivity({
+        actorId: auth.id,
+        actorName: auth.name,
+        action: account.approved ? "Approved account" : "Removed approval",
+        detail: account.name || account.email,
+      });
+    }
     return NextResponse.json({ member: account });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

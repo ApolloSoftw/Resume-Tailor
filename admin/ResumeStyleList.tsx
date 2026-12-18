@@ -1,5 +1,6 @@
 "use client";
 
+import { IconAction, PencilIcon, TrashIcon } from "@/admin/icon-actions";
 import {
   isHttpUrl,
   parseResumeStyleName,
@@ -309,12 +310,12 @@ function StyleCollection({
                   <>
                     <p className="font-medium">{style.name}</p>
                     <div className="flex gap-2">
-                      <button className={bordered} type="button" onClick={() => startEdit(style)}>
-                        Edit
-                      </button>
-                      <button className={bordered} type="button" disabled={pending !== null} onClick={() => remove(style.id)}>
-                        Delete
-                      </button>
+                      <IconAction tip="Edit" onClick={() => startEdit(style)}>
+                        <PencilIcon />
+                      </IconAction>
+                      <IconAction tip="Delete" disabled={pending !== null} onClick={() => remove(style.id)}>
+                        <TrashIcon />
+                      </IconAction>
                     </div>
                   </>
                 )}

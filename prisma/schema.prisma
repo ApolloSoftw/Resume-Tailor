@@ -165,7 +165,6 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   jobs         Job[]
-  jobUrls      JobUrl[]
 }
 
 model JobUrl {
@@ -180,8 +179,7 @@ model JobUrl {
   remote          String    @default("")
   clearanceStatus String    @default("") @map("clearance_status")
   jobPostedDate   DateTime? @map("job_posted_date")
-  addedById       String?
-  addedBy         User?          @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  finderId        String    @default("") @map("finder_id")
   sheetSyncs      JobSheetSync[]
   jobProfiles     JobProfile[]
 
@@ -249,4 +247,16 @@ model Job {
   addedBy            User     @relation(fields: [addedById], references: [id])
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actorId   String   @default("") @map("actor_id")
+  actorName String   @default("") @map("actor_name")
+  action    String
+  detail    String   @default("")
+
+  @@index([at])
+  @@map("activities")
 }

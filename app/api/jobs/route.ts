@@ -1,3 +1,4 @@
+import { jobActivityDetail, recordActivity } from "@/lib/activity";
 import { rememberBoardFromEmployerUrl } from "@/lib/employer/boards";
 import { enqueueJobAdd } from "@/lib/job-add-queue";
 import {
@@ -98,10 +99,6 @@ export async function POST(request: Request) {
       }
     }
     if (!jobUrl) {
-      const owner =
-        (await prisma.user.findUnique({ where: { id: auth.id } })) ??
-        (await prisma.user.findUnique({ where: { email: auth.email } }));
-
       jobUrl = await prisma.jobUrl.create({
         data: {
           platform: savedPlatform,
@@ -113,8 +110,14 @@ export async function POST(request: Request) {
           remote: body.remote?.trim() || "",
           clearanceStatus: body.securityClearance?.trim() || "",
           jobPostedDate: postedDate ? new Date(postedDate) : null,
-          addedById: owner?.id ?? null,
+          finderId: auth.id,
         },
+      });
+      await recordActivity({
+        actorId: auth.id,
+        actorName: auth.name,
+        action: "Found job",
+        detail: jobActivityDetail(companyName, savedRole),
       });
       await rememberBoardFromEmployerUrl(body.company?.trim() || "", savedOriginal).catch(() => undefined);
     }
