@@ -1,5 +1,5 @@
 import { recordActivity } from "@/lib/activity";
-import { memberInput, memberSelect } from "@/lib/team-member";
+import { memberInput, memberSelect, presentMember } from "@/lib/team-member";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { Prisma } from "@prisma/client";
@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         detail: account.name || account.email,
       });
     }
-    return NextResponse.json({ member: account });
+    return NextResponse.json({ member: presentMember(account) });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return NextResponse.json({ error: "That team member was not found." }, { status: 404 });

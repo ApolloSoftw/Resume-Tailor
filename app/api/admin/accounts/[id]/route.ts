@@ -19,10 +19,16 @@ export async function PATCH(
   }
 
   try {
-    const account = await prisma.account.update({
-      where: { id },
-      data: { permission },
-      include: { googleConnection: { select: { email: true } } },
+    const account = await prisma.$transaction(async (tx) => {
+      const updated = await tx.account.update({
+        where: { id },
+        data: { permission },
+        include: { googleConnection: { select: { email: true } } },
+      });
+      if (!permission.includes("admin")) {
+        await tx.accountProfile.deleteMany({ where: { accountId: id } });
+      }
+      return updated;
     });
     return NextResponse.json({
       account: {

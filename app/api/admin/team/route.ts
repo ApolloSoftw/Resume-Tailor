@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
-import { memberInput, memberSelect } from "@/lib/team-member";
+import { memberInput, memberSelect, presentMember } from "@/lib/team-member";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       data: { ...member, permission: [] },
       select: memberSelect,
     });
-    return NextResponse.json({ member: account });
+    return NextResponse.json({ member: presentMember(account) });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "That email is already used." }, { status: 409 });
