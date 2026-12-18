@@ -1,0 +1,47 @@
+tool: cursor
+
+===================database===================
+
+job_urls table: added date, platform, company application link, company, role, job platform link, stack, job posted date, remote and clearance status.
+
+profile table: name, email & password, phone, age, address, city, state, work history[], education history[], added date, tech stack, enable|disable, deleted_status
+
+tech stack table: full stack, devops, AI, QA
+
+apikey table: purpose(jobgather, resume, QA), profile, model, value
+
+google drive account table: gmail, encrypted refresh token, selected folder ID, and folder name
+
+job_profile_bid status table: job_id, profile_id, bid_status(done, failed, pending, expired), reason, applied_time, resume(json file), cover letter(json),  cost
+
+resume_style table(cover letter style as well): name, properties, preview_pdf link. 
+
+Team members: name, email, password, approved
+
+accounts: email & password, permission[], 
+
+accounts and profile relationship table: 1:N relationship
+
+
+
+
+========================google drive structure=========================
+
+google drive/selected folder/URLS/profile name_tech stack id google sheet
+								/Resumes/date time.pdf
+								/Resumes/date time.json
+
+===================resume generate & download workflow==================
+| Bid status | Resume link | Generate resume | Download |
+|---|---|---|---|
+| Pending | Empty or `none` | Enabled | Disabled |
+| Pending | Stored | Disabled | Enabled |
+| Done or Failed | Empty or `none` | Disabled | Disabled |
+| Done or Failed | Stored | Disabled | Enabled |
+
+
+
+
+
+
+
