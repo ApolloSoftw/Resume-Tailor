@@ -1,4 +1,4 @@
-import { isAdminPermission } from "@/lib/profile-admin";
+import { canHoldProfiles } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { Prisma } from "@prisma/client";
@@ -12,13 +12,13 @@ type AssignableProfile = {
   held: boolean;
 };
 
-async function assignableProfiles(accountId: string): Promise<AssignableProfile[] | null | "not-admin"> {
+async function assignableProfiles(accountId: string): Promise<AssignableProfile[] | null | "cannot-hold"> {
   const account = await prisma.account.findUnique({
     where: { id: accountId },
     select: { id: true, permission: true },
   });
   if (!account) return null;
-  if (!isAdminPermission(account.permission)) return "not-admin";
+  if (!canHoldProfiles(account.permission)) return "cannot-hold";
 
   const profiles = await prisma.profile.findMany({
     where: { deletedStatus: false },
@@ -52,8 +52,8 @@ export async function GET(
 
   const { id } = await context.params;
   const profiles = await assignableProfiles(id);
-  if (profiles === "not-admin") {
-    return NextResponse.json({ error: "Only an admin account can hold profiles." }, { status: 400 });
+  if (profiles === "cannot-hold") {
+    return NextResponse.json({ error: "This account cannot hold profiles." }, { status: 400 });
   }
   if (!profiles) {
     return NextResponse.json({ error: "That account was not found." }, { status: 404 });
@@ -79,8 +79,8 @@ export async function PUT(
   if (!account) {
     return NextResponse.json({ error: "That account was not found." }, { status: 404 });
   }
-  if (!isAdminPermission(account.permission)) {
-    return NextResponse.json({ error: "Only an admin account can hold profiles." }, { status: 400 });
+  if (!canHoldProfiles(account.permission)) {
+    return NextResponse.json({ error: "This account cannot hold profiles." }, { status: 400 });
   }
 
   const selected = await prisma.profile.findMany({

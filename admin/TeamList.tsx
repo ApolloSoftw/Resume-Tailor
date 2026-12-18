@@ -25,7 +25,7 @@ function permissionLabel(permission: string[]) {
 }
 
 function profileLabel(member: TeamMember) {
-  if (!member.permission.includes("admin")) return "Cannot hold profiles";
+  if (member.permission.length === 0) return "Cannot hold profiles";
   if (member.profileCount === 1) return "1 profile";
   return `${member.profileCount} profiles`;
 }

@@ -1,5 +1,5 @@
 import { generateBidAnswer } from "@/lib/bid-answer";
-import { profileHeldByAdmin } from "@/lib/profile-admin";
+import { profileHeldByAccount } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { jobPostingText } from "@/lib/resume-generate";
@@ -25,11 +25,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     include: {
       jobUrl: true,
       profile: {
-        include: { accountHold: { select: { account: { select: { permission: true } } } } },
+        include: { accountHold: { select: { accountId: true, account: { select: { permission: true } } } } },
       },
     },
   });
-  if (!bid || !profileHeldByAdmin(bid.profile)) {
+  if (!bid || !profileHeldByAccount(bid.profile, auth.id)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
 

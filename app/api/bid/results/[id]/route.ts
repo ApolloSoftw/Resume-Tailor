@@ -1,6 +1,6 @@
 import { bidAction, jobActivityDetail, recordActivity } from "@/lib/activity";
 import { BID_STATUSES } from "@/lib/bid-status";
-import { profileHeldByAdmin } from "@/lib/profile-admin";
+import { profileHeldByAccount } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { publishInterviewResume } from "@/lib/schedule-interview";
@@ -27,12 +27,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         select: {
           name: true,
           deletedStatus: true,
-          accountHold: { select: { account: { select: { permission: true } } } },
+          accountHold: { select: { accountId: true, account: { select: { permission: true } } } },
         },
       },
     },
   });
-  if (!bid || !profileHeldByAdmin(bid.profile)) {
+  if (!bid || !profileHeldByAccount(bid.profile, auth.id)) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
   if (bid.bidStatus !== "pending") {

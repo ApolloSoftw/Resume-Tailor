@@ -1,6 +1,6 @@
 import { DriveActionError, driveForAccount } from "@/lib/google-resume-style";
 import { findProfileJobSheet, profileSheetUrl } from "@/lib/google-job-sheet";
-import { isAdminPermission, profileHeldByAdmin } from "@/lib/profile-admin";
+import { canHoldProfiles, profileHeldByAccount } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 
 type HeldProfile = {
@@ -14,12 +14,12 @@ type HeldProfile = {
 export async function urlSheetForProfile(
   profile: HeldProfile,
 ): Promise<{ id: string; name: string; url: string } | { error: string; status: 400 | 404 | 502 }> {
-  if (!profileHeldByAdmin(profile)) {
+  if (!profileHeldByAccount(profile)) {
     return { error: "That profile was not found.", status: 404 as const };
   }
   const accountId = profile.accountHold?.accountId ?? "";
   if (!accountId) {
-    return { error: "This profile is not assigned to an admin.", status: 400 as const };
+    return { error: "This profile is not assigned to an account.", status: 400 as const };
   }
 
   const sheetName = `${profile.id}_${profile.name}`;
@@ -49,12 +49,12 @@ export async function urlSheetForProfile(
   }
 }
 
-export async function urlSheetsForJobGather(techSkillId: string) {
+export async function urlSheetsForJobGather(techSkillId: string, accountId: string) {
   const profiles = await prisma.profile.findMany({
     where: {
       enabled: true,
       deletedStatus: false,
-      accountHold: { isNot: null },
+      accountHold: { accountId },
       ...(techSkillId ? { techSkills: { some: { techSkillId } } } : {}),
     },
     orderBy: { name: "asc" },
@@ -66,7 +66,7 @@ export async function urlSheetsForJobGather(techSkillId: string) {
 
   const sheets: Array<{ id: string; name: string; url: string }> = [];
   for (const profile of profiles) {
-    if (!isAdminPermission(profile.accountHold?.account.permission)) continue;
+    if (!canHoldProfiles(profile.accountHold?.account.permission)) continue;
     const sheet = await urlSheetForProfile(profile);
     if ("url" in sheet && sheet.id && sheet.name) {
       sheets.push({ id: sheet.id, name: sheet.name, url: sheet.url });

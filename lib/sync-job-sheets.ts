@@ -2,7 +2,7 @@ import { withLock } from "@/lib/async-lock";
 import { scheduleBidDocuments } from "@/lib/generate-bid-documents";
 import { accessTokenForConnection } from "@/lib/google-oauth";
 import { appendProfileJobSheet } from "@/lib/google-job-sheet";
-import { isAdminPermission } from "@/lib/profile-admin";
+import { canHoldProfiles } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
@@ -52,16 +52,16 @@ async function syncJobSheet(
       accountHold: { include: { account: { include: { googleConnection: true } } } },
     },
   });
-  const adminProfiles = profiles.filter((profile) => isAdminPermission(profile.accountHold?.account.permission));
+  const heldProfiles = profiles.filter((profile) => canHoldProfiles(profile.accountHold?.account.permission));
   const matches = job.stack
-    ? adminProfiles.filter((profile) => profile.techSkills.some((skill) => skill.techSkillId === job.stack))
+    ? heldProfiles.filter((profile) => profile.techSkills.some((skill) => skill.techSkillId === job.stack))
     : [];
-  if (adminProfiles.length === 0) {
-    return savedOnly("Saved in the database. No enabled profile is assigned to an admin.");
+  if (heldProfiles.length === 0) {
+    return savedOnly("Saved in the database. No enabled profile is assigned to an account.");
   }
   if (matches.length === 0) {
     return savedOnly(
-      "Saved in the database. No enabled profile assigned to an admin matched this job's tech stack.",
+      "Saved in the database. No enabled profile assigned to an account matched this job's tech stack.",
     );
   }
 
@@ -174,7 +174,7 @@ function adminDrive(
   } | null | undefined,
   cache: Map<string, Promise<{ token: string; folderId: string } | { error: string }>>,
 ) {
-  if (!account) return Promise.resolve({ error: "This profile is not assigned to an admin." });
+  if (!account) return Promise.resolve({ error: "This profile is not assigned to an account." });
   const cached = cache.get(account.id);
   if (cached) return cached;
   const pending = loadAdminDrive(account);

@@ -1,7 +1,7 @@
 import { BidApplication, type BidJob, type BidProfile } from "@/bid/BidApplication";
 import { normalizeBidStatus } from "@/lib/bid-status";
 import type { SessionUser } from "@/lib/auth";
-import { isAdminPermission } from "@/lib/profile-admin";
+import { canHoldProfiles } from "@/lib/profile-admin";
 import { asEducation, asWorkHistory } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 
@@ -16,11 +16,11 @@ function addressLine(address: string, city: string, state: string) {
 
 export async function BidHomePage({ user }: { user: SessionUser }) {
   const held = await prisma.accountProfile.findMany({
-    where: { profile: { deletedStatus: false } },
+    where: { accountId: user.id, profile: { deletedStatus: false } },
     include: { account: { select: { permission: true } }, profile: true },
     orderBy: { createdAt: "asc" },
   });
-  const records = held.filter((row) => isAdminPermission(row.account.permission)).map((row) => row.profile);
+  const records = held.filter((row) => canHoldProfiles(row.account.permission)).map((row) => row.profile);
   const profileIds = records.map((profile) => profile.id);
   const bids = profileIds.length
     ? await prisma.jobProfile.findMany({
