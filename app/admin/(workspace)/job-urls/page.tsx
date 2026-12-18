@@ -1,5 +1,6 @@
 import { JobUrlList } from "@/admin/JobUrlList";
 import { serializeAdminJobUrls } from "@/lib/admin-job-url";
+import { newYorkDateKey } from "@/lib/new-york-day";
 import { prisma } from "@/lib/prisma";
 
 export default async function Page() {
@@ -12,5 +13,5 @@ export default async function Page() {
   ]);
   const names = new Map(skills.map((skill) => [skill.id, skill.name]));
 
-  return <JobUrlList skills={skills} jobs={await serializeAdminJobUrls(jobs, names)} />;
+  return <JobUrlList skills={skills} jobs={await serializeAdminJobUrls(jobs, names)} today={newYorkDateKey()} />;
 }
