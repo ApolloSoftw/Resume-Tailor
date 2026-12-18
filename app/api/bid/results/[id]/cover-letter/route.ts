@@ -46,12 +46,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       name: bid.profile.name,
       email: bid.profile.email,
       phone: bid.profile.phone,
-      location: profileAddressLine(
-        bid.profile.address,
-        bid.profile.city,
-        bid.profile.state,
-        bid.profile.zipcode,
-      ),
+      location: profileAddressLine(bid.profile.address, bid.profile.city, bid.profile.state, ""),
       linkedin: bid.profile.linkedinUrl,
     },
     dateLabel: letterDate(bid.bidDate),

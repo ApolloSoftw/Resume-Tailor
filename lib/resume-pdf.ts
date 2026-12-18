@@ -358,7 +358,7 @@ function sectionTitles(headings: string[]) {
 }
 
 function resumeHtml(resume: ResumeDocument, theme: ResumeTheme) {
-  const contact = [resume.contact.location, resume.contact.email, resume.contact.phone, resume.contact.linkedin]
+  const contact = [withoutZipcode(resume.contact.location), resume.contact.email, resume.contact.phone, resume.contact.linkedin]
     .map((part) => part.trim())
     .filter(Boolean)
     .join(" | ");
@@ -424,8 +424,8 @@ li { margin: 0 0 2pt; }
 </style>
 </head>
 <body>
-<h1>${esc(resume.name)}</h1>
-${resume.headline ? `<p class="headline">${esc(resume.headline)}</p>` : ""}
+<h1>${emphasizeSkills(resume.name, [])}</h1>
+${resume.headline ? `<p class="headline">${emphasizeSkills(resume.headline, [])}</p>` : ""}
 ${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
 <hr class="rule" />
 ${sections.join("\n")}
@@ -438,12 +438,15 @@ function section(title: string, body: string) {
 }
 
 function coverLetterHtml(letter: CoverLetterDocument, profile: CoverLetterProfile, dateLabel: string, theme: ResumeTheme) {
-  const contact = [profile.location, profile.email, profile.phone, profile.linkedin]
+  const contact = [withoutZipcode(profile.location), profile.email, profile.phone, profile.linkedin]
     .map((part) => part.trim())
     .filter(Boolean)
     .join(" | ");
-  const recipient = [letter.company, letter.role].filter(Boolean).map((part) => `<p>${esc(part)}</p>`).join("");
-  const paragraphs = letter.paragraphs.map((paragraph) => `<p class="letter">${esc(paragraph)}</p>`).join("");
+  const recipient = [letter.company, letter.role]
+    .filter(Boolean)
+    .map((part) => `<p>${emphasizeSkills(part, [])}</p>`)
+    .join("");
+  const paragraphs = letter.paragraphs.map((paragraph) => `<p class="letter">${emphasizeSkills(paragraph, [])}</p>`).join("");
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -458,18 +461,19 @@ h1 { margin: 0; color: ${theme.nameColor}; font-size: ${theme.nameSize}pt; font-
 p { margin: 0 0 8pt; }
 .meta { color: ${theme.mutedColor}; }
 .letter { margin: 0 0 10pt; }
+strong { font-weight: 700; }
 </style>
 </head>
 <body>
-<h1>${esc(profile.name)}</h1>
+<h1>${emphasizeSkills(profile.name, [])}</h1>
 ${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
 <hr class="rule" />
 ${dateLabel ? `<p class="meta">${esc(dateLabel)}</p>` : ""}
 ${recipient}
-<p>${esc(letter.greeting)}</p>
+<p>${emphasizeSkills(letter.greeting, [])}</p>
 ${paragraphs}
-<p>${esc(letter.closing)}</p>
-<p>${esc(profile.name)}</p>
+<p>${emphasizeSkills(letter.closing, [])}</p>
+<p>${emphasizeSkills(profile.name, [])}</p>
 </body>
 </html>`;
 }
@@ -586,6 +590,10 @@ function mode<T>(values: T[]): T | null {
 function clamp(value: number, min: number, max: number) {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
+}
+
+function withoutZipcode(location: string) {
+  return location.replace(/[,\s]+\d{5}(?:-\d{4})?\s*$/g, "").replace(/,\s*$/, "").trim();
 }
 
 function emphasizeSkills(value: string, skills: string[]) {
