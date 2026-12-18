@@ -1,4 +1,4 @@
-export const PROMPT_LIMIT = 8000;
+export const PROMPT_LIMIT = 100000;
 
 export type WorkHistoryItem = {
   role: string;
@@ -62,7 +62,9 @@ export function emptyJob(): WorkHistoryItem {
 
 export function cleanPrompt(value: unknown) {
   const prompt = typeof value === "string" ? value.trim() : "";
-  if (prompt.length > PROMPT_LIMIT) return { prompt, error: "That prompt is too long." };
+  if (prompt.length > PROMPT_LIMIT) {
+    return { prompt, error: `That prompt is too long. Use ${PROMPT_LIMIT} characters or fewer.` };
+  }
   return { prompt, error: null };
 }
 
