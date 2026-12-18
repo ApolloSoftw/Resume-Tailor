@@ -3,14 +3,16 @@
 import { PORTALS } from "@/lib/portals";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 const TABS = [
   { href: "/admin/dashboard", label: "Dashboard" },
+  { href: "/admin/analyze", label: "Analyze" },
   { href: "/admin/profiles", label: "Profiles" },
   { href: "/admin/tech-skills", label: "Tech skills" },
-  { href: "/admin/resume-styles", label: "Resume styles" },
-  { href: "/admin/accounts", label: "Accounts" },
+  { href: "/admin/resume-styles", label: "Resume & Cover letter" },
+  { href: "/admin/team", label: "Team members" },
+  { href: "/admin/accounts", label: "Permission" },
   { href: "/admin/google-drive", label: "Google Drive" },
   { href: "/admin/api-keys", label: "API keys" },
 ];
@@ -30,6 +32,7 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   async function onSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -37,46 +40,63 @@ export function AdminShell({
   }
 
   return (
-    <div className="sans min-h-screen bg-neutral-50 text-neutral-900">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-block h-4 w-4 rotate-45 bg-neutral-800" />
-            <span className="text-sm font-semibold tracking-tight">Resume Tailor</span>
-          </div>
-          <div className="flex items-center gap-3">
+    <div className="sans flex min-h-screen flex-col bg-[#f6f1e8] text-[#1c2740]">
+      <header className="flex items-center justify-between px-6 py-5">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-8 w-8 place-items-center text-[#e87722]">
+            <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+              <path fill="currentColor" d="M16 2.5 29.5 28h-6.2L16 12.2 8.7 28H2.5L16 2.5Z" />
+              <path fill="#f6f1e8" d="m16 14 4.2 9.2h-8.4L16 14Z" />
+            </svg>
+          </span>
+          <span className="text-lg font-bold tracking-tight">Apollo Resume Tailor</span>
+        </div>
+        <div className="relative">
+          <button
+            type="button"
+            className="grid h-10 w-10 place-items-center rounded-full border-2 border-[#f0b27a] bg-[#f8dcc4] text-sm font-bold text-[#d35400]"
+            aria-expanded={menuOpen}
+            aria-label={`Account menu for ${userName}`}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {initials(userName)}
+          </button>
+          {menuOpen ? (
             <button
-              className="text-sm text-neutral-500 hover:text-neutral-900"
               type="button"
+              className="absolute right-0 mt-2 rounded-lg border border-[#e4ddd2] bg-white px-3 py-2 text-sm font-semibold shadow-sm"
               onClick={onSignOut}
             >
               Sign out
             </button>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-200 text-xs font-semibold">
-              {initials(userName)}
-            </span>
-          </div>
+          ) : null}
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-6 px-6">
-          {TABS.map((tab) => {
-            const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={`border-b-2 py-3 text-sm ${
-                  active
-                    ? "border-neutral-900 font-semibold text-neutral-900"
-                    : "border-transparent text-neutral-500 hover:text-neutral-900"
-                }`}
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
-        </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-10">{children}</main>
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <aside className="w-full shrink-0 border-b border-[#e6dfd4] md:w-52 md:border-r md:border-b-0">
+          <nav className="flex flex-col py-3">
+            {TABS.map((tab) => {
+              const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={`border-l-2 px-4 py-2.5 text-sm ${
+                    active
+                      ? "border-[#e87722] bg-white font-semibold text-[#1c2740]"
+                      : "border-transparent text-[#6d7b8a] hover:bg-white hover:text-[#1c2740]"
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+        <main className="min-w-0 flex-1 px-6 py-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

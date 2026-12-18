@@ -1,6 +1,7 @@
 "use client";
 
 import { isHttpUrl } from "@/lib/resume-style";
+import { saveResponseFile } from "@/lib/save-download";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -21,6 +22,14 @@ export type BidHistoryItem = {
   role: string;
   status: string;
   resumeLink: string;
+  cost: number;
+};
+
+export type ResumeStyleOption = {
+  id: string;
+  name: string;
+  hasFile: boolean;
+  updatedAt: string;
 };
 
 export type BidProfile = {
@@ -31,26 +40,44 @@ export type BidProfile = {
   email: string;
   phone: string;
   linkedinUrl: string;
-  techSkillName: string | null;
-  basicPrompt: string;
+  resumeStyleId: string | null;
+  resumeStyleName: string | null;
   summaryPrompt: string;
+  includeSummary: boolean;
+  techSkillPrompt: string;
+  includeTechSkills: boolean;
   jobs: BidJob[];
   history: BidHistoryItem[];
 };
 
 const bordered =
-  "inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-60";
+  "inline-flex items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-4 py-2 text-sm font-medium disabled:opacity-60";
 
 const fieldClass =
-  "mt-2 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800";
+  "mt-2 w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 
-export function ProfileBid({ profile }: { profile: BidProfile }) {
+export function ProfileBid({
+  profile,
+  styles,
+}: {
+  profile: BidProfile;
+  styles: ResumeStyleOption[];
+}) {
   const [summaryPrompt, setSummaryPrompt] = useState(profile.summaryPrompt);
+  const [includeSummary, setIncludeSummary] = useState(profile.includeSummary);
+  const [techSkillPrompt, setTechSkillPrompt] = useState(profile.techSkillPrompt);
+  const [includeTechSkills, setIncludeTechSkills] = useState(profile.includeTechSkills);
   const [jobs, setJobs] = useState(profile.jobs);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [styleId, setStyleId] = useState(profile.resumeStyleId);
+  const [selectedStyleId, setSelectedStyleId] = useState(profile.resumeStyleId);
+  const [styleName, setStyleName] = useState(profile.resumeStyleName);
+  const [styleError, setStyleError] = useState("");
+  const [savingStyle, setSavingStyle] = useState(false);
 
   async function save() {
     setSaving(true);
@@ -62,12 +89,18 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           summaryPrompt,
+          includeSummary,
+          techSkillPrompt,
+          includeTechSkills,
           workPrompts: jobs.map((job) => job.prompt),
         }),
       });
       const data = (await response.json()) as {
         error?: string;
         summaryPrompt?: string;
+        includeSummary?: boolean;
+        techSkillPrompt?: string;
+        includeTechSkills?: boolean;
         workPrompts?: string[];
       };
       if (!response.ok || !data.workPrompts) {
@@ -75,6 +108,9 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
         return;
       }
       setSummaryPrompt(data.summaryPrompt ?? "");
+      setIncludeSummary(data.includeSummary ?? includeSummary);
+      setTechSkillPrompt(data.techSkillPrompt ?? "");
+      setIncludeTechSkills(data.includeTechSkills ?? includeTechSkills);
       setJobs((current) =>
         current.map((job, index) => ({ ...job, prompt: data.workPrompts?.[index] ?? job.prompt })),
       );
@@ -86,24 +122,63 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
     }
   }
 
+  function openStylePicker() {
+    setSelectedStyleId(styleId);
+    setStyleError("");
+    setStyleOpen(true);
+  }
+
+  async function saveStyle() {
+    if (!selectedStyleId) return;
+    setSavingStyle(true);
+    setStyleError("");
+    try {
+      const response = await fetch(`/api/admin/profiles/${profile.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeStyleId: selectedStyleId }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        resumeStyleId?: string | null;
+        resumeStyleName?: string | null;
+      };
+      if (!response.ok) {
+        setStyleError(data.error || "Could not save this resume style.");
+        return;
+      }
+      setStyleId(data.resumeStyleId ?? null);
+      setSelectedStyleId(data.resumeStyleId ?? null);
+      setStyleName(data.resumeStyleName ?? null);
+      setStyleOpen(false);
+    } catch {
+      setStyleError("Network error. Please try again.");
+    } finally {
+      setSavingStyle(false);
+    }
+  }
+
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Link href="/admin/profiles" className="text-sm text-neutral-500 hover:text-neutral-900">
+          <Link href="/admin/profiles" className="text-sm text-[#6d7b8a] hover:text-[#1c2740]">
             ← Profiles
           </Link>
           <h1 className="mt-2 font-serif text-5xl tracking-tight">{profile.name}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {historyOpen ? (
             <button className={bordered} type="button" onClick={() => setHistoryOpen(false)}>
               Back
             </button>
           ) : (
             <>
+              <button className={bordered} type="button" onClick={openStylePicker}>
+                {styleName ? `Resume style: ${styleName}` : "Resume style"}
+              </button>
               <button
-                className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
@@ -135,26 +210,28 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
       />
 
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
-      {notice ? <p className="mt-4 text-sm text-neutral-700">{notice}</p> : null}
+      {notice ? <p className="mt-4 text-sm text-[#3f4a55]">{notice}</p> : null}
 
       {historyOpen ? (
-        <History items={profile.history} />
+        <History items={profile.history} profileName={profile.name} />
       ) : (
         <div className="mt-8 space-y-5">
-          <section className="rounded-2xl border border-neutral-200 bg-white p-6">
-            <h2 className="text-sm font-semibold">Basic prompt</h2>
-            <p className="mt-1 text-sm text-neutral-500">
-              {profile.techSkillName ?? "No tech skill assigned"}
-            </p>
-            <p className="mt-3 whitespace-pre-wrap text-sm text-neutral-700">
-              {profile.basicPrompt || "No basic prompt for this tech skill yet."}
-            </p>
-          </section>
-
-          <section className="rounded-2xl border border-neutral-200 bg-white p-6">
-            <label className="block text-sm font-semibold" htmlFor="summary-prompt">
-              Summary
-            </label>
+          <section className="rounded-2xl border border-[#e6dfd4] bg-white p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <label className="block text-sm font-semibold" htmlFor="summary-prompt">
+                  Summary
+                </label>
+                <p className="mt-1 text-sm text-[#6d7b8a]">
+                  {includeSummary ? "Included in the resume." : "Left out of the resume."}
+                </p>
+              </div>
+              <IncludeSwitch
+                checked={includeSummary}
+                label="Summary"
+                onChange={setIncludeSummary}
+              />
+            </div>
             <textarea
               id="summary-prompt"
               className={fieldClass}
@@ -165,18 +242,46 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
             />
           </section>
 
-          <section className="rounded-2xl border border-neutral-200 bg-white p-6">
+          <section className="rounded-2xl border border-[#e6dfd4] bg-white p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <label className="block text-sm font-semibold" htmlFor="tech-skill-keywords">
+                  Technical skills
+                </label>
+                <p className="mt-1 text-sm text-[#6d7b8a]">
+                  {includeTechSkills
+                    ? "Dedicated prompt for the keywords in the resume's technical skills section."
+                    : "Left out of the resume."}
+                </p>
+              </div>
+              <IncludeSwitch
+                checked={includeTechSkills}
+                label="Technical skills"
+                onChange={setIncludeTechSkills}
+              />
+            </div>
+            <textarea
+              id="tech-skill-keywords"
+              className={fieldClass}
+              rows={5}
+              value={techSkillPrompt}
+              placeholder="Dedicated prompt"
+              onChange={(event) => setTechSkillPrompt(event.target.value)}
+            />
+          </section>
+
+          <section className="rounded-2xl border border-[#e6dfd4] bg-white p-6">
             <h2 className="text-sm font-semibold">Professional experience</h2>
             {jobs.length === 0 ? (
-              <p className="mt-3 text-sm text-neutral-500">No work history yet.</p>
+              <p className="mt-3 text-sm text-[#6d7b8a]">No work history yet.</p>
             ) : (
               <div className="mt-5 space-y-6">
                 {jobs.map((job, index) => (
-                  <div key={`${job.company}-${job.role}-${index}`} className="border-t border-neutral-100 pt-5">
+                  <div key={`${job.company}-${job.role}-${index}`} className="border-t border-[#f3eee7] pt-5">
                     <label className="block text-sm font-semibold" htmlFor={`job-prompt-${index}`}>
                       {jobTitle(job)}
                     </label>
-                    <p className="mt-1 text-sm text-neutral-500">{jobDates(job)}</p>
+                    <p className="mt-1 text-sm text-[#6d7b8a]">{jobDates(job)}</p>
                     <textarea
                       id={`job-prompt-${index}`}
                       className={fieldClass}
@@ -198,7 +303,131 @@ export function ProfileBid({ profile }: { profile: BidProfile }) {
           </section>
         </div>
       )}
+      {styleOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
+          onClick={() => setStyleOpen(false)}
+        >
+          <div
+            className="max-h-[calc(100vh-2rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resume-style-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="resume-style-title" className="text-xl font-semibold">
+              Resume style
+            </h2>
+            <p className="mt-1 text-sm text-[#6d7b8a]">{profile.name}</p>
+            <div className="mt-5 grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
+              <div className="space-y-2">
+                {styles.length === 0 ? (
+                  <p className="text-sm text-[#6d7b8a]">No resume styles yet.</p>
+                ) : (
+                  styles.map((style) => (
+                    <label
+                      key={style.id}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                        selectedStyleId === style.id ? "border-[#e87722]" : "border-[#e3dcd2]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="resume-style"
+                        checked={selectedStyleId === style.id}
+                        onChange={() => setSelectedStyleId(style.id)}
+                      />
+                      {style.name}
+                    </label>
+                  ))
+                )}
+              </div>
+              <StylePreview
+                key={selectedStyleId ?? "none"}
+                style={styles.find((style) => style.id === selectedStyleId) ?? null}
+              />
+            </div>
+            {styleError ? <p className="mt-3 text-sm text-red-700">{styleError}</p> : null}
+            <div className="mt-6 flex justify-end gap-2">
+              <button className={bordered} type="button" onClick={() => setStyleOpen(false)}>
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                type="button"
+                disabled={!selectedStyleId || savingStyle}
+                onClick={() => void saveStyle()}
+              >
+                {savingStyle ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
+  );
+}
+
+function StylePreview({ style }: { style: ResumeStyleOption | null }) {
+  const [failed, setFailed] = useState(false);
+  const src =
+    style?.hasFile
+      ? `/api/admin/resume-styles/${style.id}/preview?v=${encodeURIComponent(style.updatedAt)}`
+      : "";
+
+  return (
+    <div
+      className={`h-[300px] overflow-x-hidden overflow-y-auto rounded-xl border border-[#e6dfd4] bg-[#f3f0ea] ${
+        !src || failed ? "flex items-center justify-center" : ""
+      }`}
+    >
+      {!style ? (
+        <p className="px-4 text-center text-sm text-[#6d7b8a]">Select a style to preview.</p>
+      ) : !src || failed ? (
+        <p className="px-4 text-center text-sm text-[#6d7b8a]">
+          {src ? "Could not show this PDF." : "No preview"}
+        </p>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={src}
+          src={src}
+          alt=""
+          className="block w-full"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+function IncludeSwitch({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      className="inline-flex shrink-0 items-center gap-2 text-sm font-medium"
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={`${label} ${checked ? "enabled" : "disabled"}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className={`relative h-6 w-11 rounded-full ${checked ? "bg-[#e87722]" : "bg-[#e3dcd2]"}`}>
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+            checked ? "left-5" : "left-0.5"
+          }`}
+        />
+      </span>
+      <span className="w-16 text-left">{checked ? "Enabled" : "Disabled"}</span>
+    </button>
   );
 }
 
@@ -236,7 +465,7 @@ function ContactLine({
   if (parts.length === 0) return null;
 
   return (
-    <p className="mt-6 flex flex-wrap items-center gap-x-2 text-sm text-neutral-600">
+    <p className="mt-6 flex flex-wrap items-center gap-x-2 text-sm text-[#3f4a55]">
       {parts.map((part, index) => (
         <span key={part.key} className="inline-flex items-center gap-2">
           {index > 0 ? <span aria-hidden="true">·</span> : null}
@@ -247,89 +476,156 @@ function ContactLine({
   );
 }
 
-function History({ items }: { items: BidHistoryItem[] }) {
-  const [date, setDate] = useState("");
+const PAGE_SIZE = 10;
+
+function History({ items, profileName }: { items: BidHistoryItem[]; profileName: string }) {
+  const [downloadingId, setDownloadingId] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const [date, setDate] = useState(todayKey);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const companyQuery = company.trim().toLowerCase();
   const roleQuery = role.trim().toLowerCase();
+  const textSearch = Boolean(companyQuery || roleQuery);
   const filtered = items.filter((item) => {
-    if (date && item.isoDate !== date) return false;
+    if (!textSearch && date && item.isoDate !== date) return false;
     if (companyQuery && !item.company.toLowerCase().includes(companyQuery)) return false;
     if (roleQuery && !item.role.toLowerCase().includes(roleQuery)) return false;
+    if (status && item.status !== status) return false;
     return true;
   });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * PAGE_SIZE;
+
+  async function downloadResume(item: BidHistoryItem) {
+    setDownloadingId(item.id);
+    setDownloadError("");
+    try {
+      const response = await fetch(`/api/admin/bids/${item.id}/resume/pdf`);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        setDownloadError(data.error || "Could not download this resume.");
+        return;
+      }
+      await saveResponseFile(response, `${profileName}-Resume.pdf`);
+    } catch {
+      setDownloadError("Could not download this resume.");
+    } finally {
+      setDownloadingId("");
+    }
+  }
+  const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+  function changeDate(value: string) {
+    setDate(value);
+    setPage(1);
+  }
+
+  function changeCompany(value: string) {
+    setCompany(value);
+    setPage(1);
+  }
+
+  function changeRole(value: string) {
+    setRole(value);
+    setPage(1);
+  }
+
+  function changeStatus(value: string) {
+    setStatus(value);
+    setPage(1);
+  }
 
   return (
     <div className="mt-8">
-      <div className="grid gap-3 sm:grid-cols-[11rem_1fr_1fr]">
+      <div className="grid gap-3 sm:grid-cols-[11rem_1fr_1fr_10rem]">
         <input
           className={searchClass}
           type="date"
           aria-label="Date"
           value={date}
-          onChange={(event) => setDate(event.target.value)}
+          onChange={(event) => changeDate(event.target.value)}
         />
         <input
           className={searchClass}
           aria-label="Company name"
           placeholder="Company name"
           value={company}
-          onChange={(event) => setCompany(event.target.value)}
+          onChange={(event) => changeCompany(event.target.value)}
         />
         <input
           className={searchClass}
           aria-label="Role"
           placeholder="Role"
           value={role}
-          onChange={(event) => setRole(event.target.value)}
+          onChange={(event) => changeRole(event.target.value)}
         />
+        <select
+          className={searchClass}
+          aria-label="Status"
+          value={status}
+          onChange={(event) => changeStatus(event.target.value)}
+        >
+          <option value="">Status</option>
+          <option value="pending">Pending</option>
+          <option value="success">Success</option>
+          <option value="failed">Failed</option>
+          <option value="expired">Expired</option>
+          <option value="scheduled_interview">Scheduled interview</option>
+        </select>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-neutral-200 bg-white">
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
         <table className="w-full min-w-[40rem] text-left text-sm">
-          <thead className="border-b border-neutral-200 text-neutral-500">
+          <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-4 py-3 font-medium">Date</th>
               <th className="px-4 py-3 font-medium">Company</th>
               <th className="px-4 py-3 font-medium">Role</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Cost</th>
               <th className="px-4 py-3 font-medium">Resume</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
+            {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-neutral-500" colSpan={4}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={6}>
                   {items.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
             ) : (
-              filtered.map((item) => {
+              pageItems.map((item) => {
                 const ready = hasResume(item.resumeLink);
                 return (
-                  <tr key={item.id} className="border-b border-neutral-100 last:border-b-0">
+                  <tr key={item.id} className="border-b border-[#f3eee7] last:border-b-0">
                     <td className="px-4 py-3 whitespace-nowrap">{item.date}</td>
                     <td className="px-4 py-3">{item.company || "—"}</td>
                     <td className="px-4 py-3">{item.role || "—"}</td>
+                    <td className="px-4 py-3">{statusLabel(item.status)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
                         {ready ? (
-                          <a className={actionClass} href={item.resumeLink} target="_blank" rel="noreferrer">
-                            Resume
+                          <a className={iconButtonClass} href={item.resumeLink} target="_blank" rel="noreferrer" aria-label="Resume">
+                            <ResumeIcon />
                           </a>
                         ) : (
-                          <button className={actionClass} type="button" disabled>
-                            Resume
+                          <button className={iconButtonClass} type="button" disabled aria-label="Resume">
+                            <ResumeIcon />
                           </button>
                         )}
-                        {ready ? (
-                          <a className={actionClass} href={downloadUrl(item.resumeLink)} target="_blank" rel="noreferrer">
-                            Download
-                          </a>
-                        ) : (
-                          <button className={actionClass} type="button" disabled>
-                            Download
-                          </button>
-                        )}
+                        <button
+                          className={iconButtonClass}
+                          type="button"
+                          disabled={!ready || downloadingId === item.id}
+                          aria-label="Download"
+                          onClick={() => void downloadResume(item)}
+                        >
+                          <DownloadIcon />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -339,25 +635,112 @@ function History({ items }: { items: BidHistoryItem[] }) {
           </tbody>
         </table>
       </div>
+      {downloadError ? <p className="mt-3 text-sm text-red-700">{downloadError}</p> : null}
+      <div className="mt-3 flex flex-col gap-3 text-sm text-[#3f4a55] sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          {filtered.length === 0
+            ? "0 applications"
+            : `${start + 1}–${start + pageItems.length} of ${filtered.length}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            Previous
+          </button>
+          {pageNumbers(pageCount, currentPage).map((number) => (
+            <button
+              key={number}
+              className={number === currentPage ? pageCurrentClass : pageButtonClass}
+              type="button"
+              aria-current={number === currentPage ? "page" : undefined}
+              onClick={() => setPage(number)}
+            >
+              {number}
+            </button>
+          ))}
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage >= pageCount}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-const searchClass =
-  "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-800";
+function todayKey() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+}
 
-const actionClass =
-  "inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium disabled:opacity-40";
+function pageNumbers(pageCount: number, currentPage: number) {
+  const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
+  const end = Math.min(pageCount, start + 4);
+  const numbers: number[] = [];
+  for (let number = Math.max(1, end - 4); number <= end; number += 1) numbers.push(number);
+  return numbers;
+}
+
+const searchClass =
+  "w-full rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm outline-none focus:border-[#e87722]";
+
+const iconButtonClass =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white text-[#3f4a55] disabled:opacity-40";
+
+const pageButtonClass =
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2 font-medium disabled:opacity-40";
+
+const pageCurrentClass =
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e87722] bg-[#e87722] px-2 font-medium text-white";
+
+function ResumeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M14 3.5V9h5" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 4v10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="m8 10 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 18h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function statusLabel(status: string) {
+  if (status === "scheduled_interview") return "Scheduled interview";
+  if (status === "success") return "Success";
+  if (status === "pending") return "Pending";
+  if (status === "failed") return "Failed";
+  if (status === "expired") return "Expired";
+  return status || "—";
+}
+
+function formatCost(cost: number) {
+  if (!Number.isFinite(cost) || cost <= 0) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(cost);
+}
 
 function hasResume(link: string) {
   const value = link.trim();
-  return value !== "" && value.toLowerCase() !== "none" && isHttpUrl(value);
-}
-
-function downloadUrl(link: string) {
-  const fileId = /\/file\/d\/([^/]+)/.exec(link)?.[1] || /[?&]id=([^&]+)/.exec(link)?.[1];
-  if (fileId) return `https://drive.google.com/uc?export=download&id=${fileId}`;
-  return link;
+  return value !== "" && value.toLowerCase() !== "none" && (value.startsWith("/") || isHttpUrl(value));
 }
 
 function jobTitle(job: BidJob) {

@@ -1,4 +1,5 @@
 import { BidApplication, type BidJob, type BidProfile } from "@/bid/BidApplication";
+import { normalizeBidStatus } from "@/lib/bid-status";
 import type { SessionUser } from "@/lib/auth";
 import { asEducation, asWorkHistory } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
@@ -51,9 +52,10 @@ export async function BidHomePage({ user }: { user: SessionUser }) {
     date: dayKey(bid.bidDate),
     link: bid.jobUrl.companyApplicationLink,
     profileId: bid.profileId,
-    status: bid.bidStatus === "done" || bid.bidStatus === "failed" ? bid.bidStatus : "pending",
+    status: normalizeBidStatus(bid.bidStatus),
     reason: bid.reason,
-    resumeLink: bid.resumeLink,
+    resumeLink: bid.resumeJson.trim() ? "saved" : "",
+    coverLetterLink: bid.coverLetterJson.trim() ? `/api/bid/results/${bid.id}/cover-letter` : "",
   }));
 
   return <BidApplication userName={user.name} profiles={profiles} jobs={jobs} today={dayKey(new Date())} />;

@@ -1,20 +1,27 @@
-import { ProfileBid, type BidHistoryItem, type BidJob } from "@/admin/ProfileBid";
+import { ProfileBid, type BidHistoryItem, type BidJob, type ResumeStyleOption } from "@/admin/ProfileBid";
+import { normalizeBidStatus } from "@/lib/bid-status";
 import { asWorkHistory } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const profile = await prisma.profile.findUnique({
-    where: { id },
-    include: {
-      techSkill: { select: { name: true, basicPrompt: true } },
-      jobProfiles: {
-        orderBy: { bidDate: "desc" },
-        include: { jobUrl: { select: { company: true, role: true } } },
+  const [profile, styles] = await Promise.all([
+    prisma.profile.findUnique({
+      where: { id },
+      include: {
+        resumeStyle: { select: { id: true, name: true } },
+        jobProfiles: {
+          orderBy: { bidDate: "desc" },
+          include: { jobUrl: { select: { company: true, role: true } } },
+        },
       },
-    },
-  });
+    }),
+    prisma.resumeStyle.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, driveFileId: true, updatedAt: true },
+    }),
+  ]);
   if (!profile || profile.deletedStatus) redirect("/admin/profiles");
 
   const jobs: BidJob[] = asWorkHistory(profile.workHistory).map((job) => ({
@@ -37,12 +44,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     isoDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(bid.bidDate),
     company: bid.jobUrl.company,
     role: bid.jobUrl.role,
-    status: bid.bidStatus,
-    resumeLink: bid.resumeLink,
+    status: normalizeBidStatus(bid.bidStatus),
+    resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
+    cost: bid.cost,
+  }));
+
+  const styleOptions: ResumeStyleOption[] = styles.map((style) => ({
+    id: style.id,
+    name: style.name,
+    hasFile: style.driveFileId !== "",
+    updatedAt: style.updatedAt.toISOString(),
   }));
 
   return (
     <ProfileBid
+      styles={styleOptions}
       profile={{
         id: profile.id,
         name: profile.name,
@@ -51,9 +67,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         email: profile.email,
         phone: profile.phone,
         linkedinUrl: profile.linkedinUrl,
-        techSkillName: profile.techSkill?.name ?? null,
-        basicPrompt: profile.techSkill?.basicPrompt ?? "",
+        resumeStyleId: profile.resumeStyle?.id ?? null,
+        resumeStyleName: profile.resumeStyle?.name ?? null,
         summaryPrompt: profile.summaryPrompt,
+        includeSummary: profile.includeSummary,
+        techSkillPrompt: profile.techSkillPrompt,
+        includeTechSkills: profile.includeTechSkills,
         jobs,
         history,
       }}

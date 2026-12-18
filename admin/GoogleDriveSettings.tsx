@@ -11,10 +11,10 @@ type Connection = {
 };
 
 const bordered =
-  "inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+  "inline-flex items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
 
 const fieldClass =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800";
+  "w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 
 export function GoogleDriveSettings() {
   const [clientId, setClientId] = useState("");
@@ -140,15 +140,15 @@ export function GoogleDriveSettings() {
   return (
     <section>
       <h1 className="font-serif text-5xl tracking-tight">Google Drive</h1>
-      <p className="mt-3 max-w-2xl text-lg text-neutral-500">
+      <p className="mt-3 max-w-2xl text-lg text-[#6d7b8a]">
         Connect Google accounts, choose a destination folder, and assign them to accounts. Drive access is limited to files this app creates and folders you pick.
       </p>
 
-      {notice ? <p className="mt-4 text-sm text-neutral-700">{notice}</p> : null}
+      {notice ? <p className="mt-4 text-sm text-[#3f4a55]">{notice}</p> : null}
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
 
       <form
-        className="mt-6 grid gap-3 rounded-2xl border border-neutral-200 bg-white p-5 sm:grid-cols-2"
+        className="mt-6 grid gap-3 rounded-2xl border border-[#e6dfd4] bg-white p-5 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           void saveSettings();
@@ -178,11 +178,11 @@ export function GoogleDriveSettings() {
           <input className={`${fieldClass} mt-1`} value={appId} onChange={(event) => setAppId(event.target.value)} />
         </label>
         <div className="sm:col-span-2">
-          <p className="text-xs text-neutral-500">Redirect URI</p>
+          <p className="text-xs text-[#6d7b8a]">Redirect URI</p>
           <p className="mt-1 break-all text-sm">{redirectUri || "Loading…"}</p>
         </div>
         <div>
-          <button className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60" type="submit" disabled={pending}>
+          <button className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60" type="submit" disabled={pending}>
             Save settings
           </button>
         </div>
@@ -195,14 +195,14 @@ export function GoogleDriveSettings() {
         </button>
       </div>
       {connections.length === 0 ? (
-        <p className="mt-3 text-sm text-neutral-500">No Google account is connected.</p>
+        <p className="mt-3 text-sm text-[#6d7b8a]">No Google account is connected.</p>
       ) : (
         <ul className="mt-3 space-y-3">
           {connections.map((connection) => (
-            <li key={connection.id} className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <li key={connection.id} className="flex flex-col gap-3 rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-medium">{connection.email}</p>
-                <p className="mt-1 text-sm text-neutral-500">
+                <p className="mt-1 text-sm text-[#6d7b8a]">
                   {connection.folderName || "No destination folder"}
                 </p>
               </div>

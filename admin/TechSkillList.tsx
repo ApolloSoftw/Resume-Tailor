@@ -9,7 +9,7 @@ export type TechSkillItem = {
 };
 
 const bordered =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
 
 export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
   const [items, setItems] = useState(skills);
@@ -156,7 +156,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
             }}
           >
             <input
-              className="w-64 rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800"
+              className="w-64 rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Skill name"
@@ -191,7 +191,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
         {items.map((skill) => (
           <li
             key={skill.id}
-            className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             {editingId === skill.id ? (
               <form
@@ -202,7 +202,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
                 }}
               >
                 <input
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800 sm:max-w-md"
+                  className="w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722] sm:max-w-md"
                   value={editName}
                   onChange={(event) => setEditName(event.target.value)}
                   aria-label="Skill name"
@@ -210,7 +210,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
                 />
                 <div className="flex gap-2">
                   <button
-                    className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                    className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                     type="submit"
                     disabled={pending}
                   >
@@ -233,7 +233,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
                 <div className="min-w-0">
                   <p className="font-medium">{skill.name}</p>
                   {skill.prompt ? (
-                    <p className="mt-1 line-clamp-2 text-sm text-neutral-500">{skill.prompt}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-[#6d7b8a]">{skill.prompt}</p>
                   ) : null}
                 </div>
                 <div className="flex gap-2">
@@ -254,7 +254,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
       </ul>
       {promptSkill ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
           onClick={() => setPromptSkill(null)}
         >
           <div
@@ -267,9 +267,9 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
             <h2 id="basic-prompt-title" className="text-xl font-semibold">
               Basic prompt
             </h2>
-            <p className="mt-1 text-sm text-neutral-500">{promptSkill.name}</p>
+            <p className="mt-1 text-sm text-[#6d7b8a]">{promptSkill.name}</p>
             <textarea
-              className="mt-5 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800"
+              className="mt-5 w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
               rows={8}
               value={promptDraft}
               aria-label="Basic prompt"
@@ -282,7 +282,7 @@ export function TechSkillList({ skills }: { skills: TechSkillItem[] }) {
                 Cancel
               </button>
               <button
-                className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                 type="button"
                 disabled={savingPrompt}
                 onClick={() => void savePrompt()}

@@ -1,9 +1,9 @@
 import { companyApplicationLinkFromPlatform, companyDestinationFromUrl } from "@/lib/application-redirect";
 import { companyFromDocument } from "@/lib/company-name";
 import { extractEmployerUrl, type EmployerCandidate } from "@/lib/employer/extract";
-import { cleanEmployerUrl, isJobPlatformUrl, originalJobPostUrl } from "@/lib/employer/links";
+import { cleanEmployerUrl, externalApplicationUrl, isJobPlatformUrl, originalJobPostUrl } from "@/lib/employer/links";
 import { isPublicHttpUrl, safeFetch } from "@/lib/employer/network";
-import { loadPlatformJob } from "@/lib/job-platform";
+import { loadPlatformJob, platformJobFromSession, type PlatformJob } from "@/lib/job-platform";
 import { resolveEngineerRole, type EngineerRole } from "@/lib/job-skill-match";
 import { employerPostingText, explicitWorkplace, resolveWorkplace } from "@/lib/workplace";
 
@@ -413,15 +413,55 @@ export type PageJobFacts = {
   role?: string;
 };
 
+export type SignedInJob = {
+  source: "linkedin" | "jobright";
+  payload: unknown;
+};
+
+function hostName(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+async function platformForCheck(url: string, signedIn: SignedInJob | null): Promise<PlatformJob | null> {
+  const host = hostName(url);
+  const expected = host.endsWith("linkedin.com") ? "linkedin" : host.endsWith("jobright.ai") ? "jobright" : "";
+  const signed = signedIn && signedIn.source === expected ? platformJobFromSession(signedIn.source, signedIn.payload) : null;
+  if (signed && (signed.title || signed.text)) {
+    if (signed.applyLinks.length || expected !== "jobright") return signed;
+    try {
+      const visitor = await loadPlatformJob(url);
+      if (!visitor?.applyLinks.length) return signed;
+      return { ...signed, applyLinks: visitor.applyLinks, companyWebsite: signed.companyWebsite || visitor.companyWebsite };
+    } catch {
+      return signed;
+    }
+  }
+  return expected || isJobPlatformUrl(url) ? loadPlatformJob(url) : null;
+}
+
 export async function checkJobUrl(
   url: string,
   originalJobPost = "",
   pageFacts: PageJobFacts = {},
+  signedIn: SignedInJob | null = null,
 ): Promise<JobCheckResult> {
   const platformPaste = isJobPlatformUrl(url);
-  const hinted = originalJobPostUrl(originalJobPost) || companyDestinationFromUrl(originalJobPost);
+  const host = hostName(url);
+  const signedPlatform = host.endsWith("linkedin.com") ? "linkedin" : host.endsWith("jobright.ai") ? "jobright" : "";
+  const parsedSigned =
+    signedIn && signedIn.source === signedPlatform ? platformJobFromSession(signedIn.source, signedIn.payload) : null;
+  const usedSignedJob = Boolean(parsedSigned && (parsedSigned.title || parsedSigned.text));
+  const platform = platformPaste ? await platformForCheck(url, signedIn) : null;
+  const direct =
+    externalApplicationUrl(originalJobPost) ||
+    (platform?.applyLinks ?? []).map((link) => externalApplicationUrl(link)).find((link) => link) ||
+    "";
+  const hinted = direct || originalJobPostUrl(originalJobPost) || companyDestinationFromUrl(originalJobPost);
   const published = hinted && (await isPublicHttpUrl(hinted)) ? hinted : "";
-  const platform = platformPaste ? await loadPlatformJob(url) : null;
   const html = platform?.html || (platform ? "" : await fetchJobPage(url));
 
   const base = html
@@ -432,7 +472,10 @@ export async function checkJobUrl(
   const description = platform?.text || (html ? stripHtml(html).slice(0, 4000) : "");
   let title = jobLabel(pageFacts.role) || jobLabel(platform?.title) || jobLabel(base.title);
   let company = jobLabel(pageFacts.company) || jobLabel(platform?.company) || jobLabel(base.company);
-  const redirected = platformPaste && !published ? await companyApplicationLinkFromPlatform(url) : "";
+  const redirected =
+    platformPaste && !published && !(usedSignedJob && (platform?.applyLinks.length ?? 0) > 0)
+      ? await companyApplicationLinkFromPlatform(url)
+      : "";
   const extraction = platformPaste && !published
     ? await extractEmployerUrl({
         pastedUrl: url,
@@ -493,6 +536,12 @@ export async function checkJobUrl(
         engineerRole,
         remote,
       };
+
+  const publicPage = !usedSignedJob && (host.endsWith("linkedin.com") || (host.endsWith("jobright.ai") && !platform?.text));
+  if (publicPage) {
+    seeded.notice =
+      "The public job page was used. Sign in to LinkedIn or Jobright in this browser and check again to load the full job.";
+  }
 
   return seeded;
 }

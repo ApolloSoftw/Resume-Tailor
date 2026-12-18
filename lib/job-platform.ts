@@ -180,19 +180,27 @@ function clearanceFromJob(job: Record<string, unknown> | null) {
   return "";
 }
 
-async function jobrightShare(id: string) {
-  const payload = asRecord(await readJson(`https://swan-api.jobright.ai/swan/share/job/${encodeURIComponent(id)}`, {
-    headers: BROWSER_HEADERS,
-  }));
-  const result = asRecord(payload?.result);
-  const detail = asRecord(result?.jobDetail);
+function jobrightFromShare(payload: unknown): PlatformJob | null {
+  const root = asRecord(payload);
+  const result = asRecord(root?.result) || root;
+  const detail = asRecord(result?.jobDetail) || result;
   const company = asRecord(detail?.companyResult);
-  return {
-    job: asRecord(detail?.jobResult),
+  const job = asRecord(detail?.jobResult) || asRecord(result?.jobResult);
+  if (!job) return null;
+  const title = textOf(job.jobTitle);
+  const text = jobRecordText(job);
+  if (!title && !text) return null;
+  return blankPlatform({
+    applyLinks: employerLinksFromJob(job),
+    title,
     company: textOf(company?.companyName),
     companyWebsite: textOf(company?.companyURL),
-    location: textOf(asRecord(detail?.jobResult)?.jobLocation),
-  };
+    location: textOf(job.jobLocation),
+    text,
+    remote: remoteFromJob(job),
+    clearance: clearanceFromJob(job),
+    posted: textOf(job.publishTime),
+  });
 }
 
 async function jobrightSimilar(id: string) {
@@ -289,28 +297,17 @@ async function jobrightSearch(title: string) {
 async function loadJobright(url: string): Promise<PlatformJob | null> {
   const id = jobrightId(url);
   if (!id) return null;
-
-  const detail = await jobrightShare(id);
-  const job = detail.job;
-  if (!job) return null;
-  const title = textOf(job.jobTitle);
-  const direct = employerLinksFromJob(job);
+  const payload = await readJson(`https://swan-api.jobright.ai/swan/share/job/${encodeURIComponent(id)}`, {
+    headers: BROWSER_HEADERS,
+  });
+  const parsed = jobrightFromShare(payload);
+  if (!parsed) return null;
+  if (parsed.applyLinks.length) return parsed;
   const similar = await jobrightSimilar(id);
   const fromList = employerLinkForJob(similar, id);
-  const fromNeighbors = direct[0] || fromList ? "" : await employerLinkFromNeighbors(id, similar);
-  const applyLinks = [...new Set([...direct, fromList, fromNeighbors].filter(Boolean))];
-
-  return blankPlatform({
-    applyLinks,
-    title,
-    company: detail.company,
-    companyWebsite: detail.companyWebsite,
-    location: detail.location,
-    text: jobRecordText(job),
-    remote: remoteFromJob(job),
-    clearance: clearanceFromJob(job),
-    posted: textOf(job?.publishTime),
-  });
+  const fromNeighbors = fromList ? "" : await employerLinkFromNeighbors(id, similar);
+  const applyLinks = [...new Set([fromList, fromNeighbors].filter(Boolean))];
+  return { ...parsed, applyLinks };
 }
 
 function stripTags(html: string) {
@@ -397,6 +394,120 @@ function remoteFromWorkplace(value: string) {
   if (workplace.includes("on-site") || workplace.includes("onsite")) return "On-site";
   if (workplace.includes("remote")) return "Fully remote";
   return "";
+}
+
+const APPLY_KEYS = new Set([
+  "companyApplyUrl",
+  "applyUrl",
+  "externalApplyUrl",
+  "easyApplyUrl",
+  "companyApplyLink",
+  "originalUrl",
+  "applyLink",
+]);
+
+function collectRecords(value: unknown) {
+  const found: Record<string, unknown>[] = [];
+  const seen = new Set<unknown>();
+  const visit = (node: unknown, depth: number) => {
+    if (depth > 8 || found.length > 400 || !node || typeof node !== "object") return;
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const record = node as Record<string, unknown>;
+    found.push(record);
+    for (const child of Object.values(record)) visit(child, depth + 1);
+  };
+  visit(value, 0);
+  return found;
+}
+
+function descriptionText(record: Record<string, unknown>) {
+  if (typeof record.description === "string") return record.description.trim();
+  const nested = asRecord(record.description);
+  return textOf(nested?.text) || textOf(nested?.attributedText);
+}
+
+function companyFromRecords(records: Record<string, unknown>[], job: Record<string, unknown>) {
+  const details = asRecord(job.companyDetails);
+  const named = [
+    textOf(details?.companyName),
+    textOf(asRecord(details?.companyResolutionResult)?.name),
+    textOf(asRecord(details?.company)?.name),
+    textOf(asRecord(details?.jobCompany)?.companyName),
+  ].find(Boolean);
+  if (named) return named;
+  const company = records.find((item) => {
+    const type = textOf(item.$type);
+    const name = textOf(item.name) || textOf(item.companyName);
+    return Boolean(name) && /company/i.test(type) && !/school|university/i.test(type);
+  });
+  return textOf(company?.name) || textOf(company?.companyName);
+}
+
+function applyLinksFrom(records: Record<string, unknown>[]) {
+  const links: string[] = [];
+  for (const record of records) {
+    for (const [key, value] of Object.entries(record)) {
+      if (!APPLY_KEYS.has(key)) continue;
+      for (const link of httpLinks(value)) {
+        if (!isJobBoard(link)) links.push(link);
+      }
+    }
+  }
+  return [...new Set(links)];
+}
+
+function listedAt(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const ms = value < 10_000_000_000 ? value * 1000 : value;
+    const date = new Date(ms);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+  }
+  return textOf(value);
+}
+
+function linkedinFromVoyager(payload: unknown): PlatformJob | null {
+  const records = collectRecords(payload);
+  let best: { score: number; record: Record<string, unknown>; title: string; description: string; location: string } | null = null;
+  for (const record of records) {
+    const title = textOf(record.title);
+    if (!title || title.length > 180) continue;
+    const description = descriptionText(record);
+    const location = textOf(record.formattedLocation);
+    let score = 2;
+    if (description.length > 40) score += 4;
+    if (location) score += 1;
+    if (record.entityUrn || record.jobPostingId || record.trackingUrn) score += 2;
+    if (record.applyMethod || record.companyDetails) score += 1;
+    if (!best || score > best.score) best = { score, record, title, description, location };
+  }
+  if (!best || best.score < 4) return null;
+  const company = companyFromRecords(records, best.record);
+  const workplace = [
+    textOf(best.record.workplaceType),
+    textOf(best.record.formattedWorkplaceType),
+    ...(Array.isArray(best.record.workplaceTypes) ? best.record.workplaceTypes.map(textOf) : []),
+  ].join(" ");
+  return blankPlatform({
+    applyLinks: applyLinksFrom(records),
+    title: best.title,
+    company,
+    location: best.location,
+    remote: best.record.workRemoteAllowed === true ? "Fully remote" : remoteFromWorkplace(workplace),
+    posted: listedAt(best.record.listedAt) || listedAt(best.record.originalListedAt),
+    text: [best.title, company, best.location, best.description].filter(Boolean).join("\n"),
+  });
+}
+
+export function platformJobFromSession(source: string, payload: unknown): PlatformJob | null {
+  if (!payload || typeof payload !== "object") return null;
+  if (source === "jobright") return jobrightFromShare(payload);
+  if (source === "linkedin") return linkedinFromVoyager(payload);
+  return null;
 }
 
 const HTML_PLATFORMS = [

@@ -43,9 +43,22 @@ model ResumeStyle {
   googleConnectionId String       @default("") @map("google_connection_id")
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
+  profiles           Profile[]
   jobProfiles        JobProfile[]
 
   @@map("resume_style")
+}
+
+model CoverLetterStyle {
+  id                 String   @id @default(cuid())
+  name               String   @unique
+  previewPdf         String   @map("preview_pdf")
+  driveFileId        String   @default("") @map("drive_file_id")
+  googleConnectionId String   @default("") @map("google_connection_id")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("cover_letter_style")
 }
 
 model Profile {
@@ -61,11 +74,16 @@ model Profile {
   linkedinUrl   String   @default("") @map("linkedin_url")
   workHistory   Json     @default("[]") @map("work_history")
   education     Json     @default("[]")
-  summaryPrompt String   @default("") @map("summary_prompt")
-  enabled       Boolean    @default(true)
+  summaryPrompt    String  @default("") @map("summary_prompt")
+  includeSummary    Boolean @default(true) @map("include_summary")
+  techSkillPrompt   String  @default("") @map("tech_skill_prompt")
+  includeTechSkills Boolean @default(true) @map("include_tech_skills")
+  enabled           Boolean @default(true)
   deletedStatus Boolean    @default(false) @map("deleted_status")
-  techSkillId   String?    @map("tech_skill_id")
-  techSkill     TechSkill? @relation(fields: [techSkillId], references: [id], onDelete: SetNull)
+  techSkillId   String?      @map("tech_skill_id")
+  techSkill     TechSkill?   @relation(fields: [techSkillId], references: [id], onDelete: SetNull)
+  resumeStyleId String?      @map("resume_style_id")
+  resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
   accountHold   AccountProfile?
   jobProfiles   JobProfile[]
   createdAt     DateTime   @default(now())
@@ -76,8 +94,10 @@ model Profile {
 
 model Account {
   id                 String            @id @default(cuid())
+  name               String            @default("")
   email              String            @unique
   password           String
+  approved           Boolean           @default(true)
   permission         Json              @default("[]")
   googleConnectionId String?           @map("google_connection_id")
   driveFolderId      String            @default("") @map("drive_folder_id")
@@ -166,7 +186,10 @@ model JobProfile {
   bidStatus  String   @default("pending") @map("bid_status")
   reason     String   @default("")
   bidDate    DateTime @default(now()) @map("bid_date")
-  resumeLink    String       @default("") @map("resume_link")
+  resumeLink       String @default("") @map("resume_link")
+  coverLetterLink  String @default("") @map("cover_letter_link")
+  resumeJson       String @default("") @map("resume_json")
+  coverLetterJson  String @default("") @map("cover_letter_json")
   resumeStyleId String?      @map("resume_style_id")
   resumeStyle   ResumeStyle? @relation(fields: [resumeStyleId], references: [id], onDelete: SetNull)
   cost          Float        @default(0)

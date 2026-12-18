@@ -1,4 +1,5 @@
 import { rememberBoardFromEmployerUrl } from "@/lib/employer/boards";
+import { enqueueJobAdd } from "@/lib/job-add-queue";
 import {
   employerApplyLink,
   isJobPlatformUrl,
@@ -12,6 +13,8 @@ import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { syncJobToSheets } from "@/lib/sync-job-sheets";
 import { NextResponse } from "next/server";
+
+export const maxDuration = 300;
 
 export async function GET() {
   const auth = await requirePortal("JOB_GATHER");
@@ -62,12 +65,6 @@ export async function POST(request: Request) {
   const postedDate = parsePostedDate(body.postedDate);
   const savedOriginal = fromPlatform ? employerApplyLink(original, pasted) : original || pasted;
   const savedPlatform = body.platform?.trim() || platformFromUrl(fromPlatform ? pasted : original || pasted);
-  const alreadySaved = await findDuplicateJob({
-    companyApplicationLink: savedOriginal,
-    platform: fromPlatform ? savedPlatform : "",
-    platformKey: fromPlatform ? platformLink : "",
-  });
-
   const requestedSkillId = body.techSkillId?.trim() ?? "";
   const skill = requestedSkillId
     ? await prisma.techSkill.findUnique({ where: { id: requestedSkillId }, select: { id: true } })
@@ -76,29 +73,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That tech skill was not found." }, { status: 400 });
   }
 
-  let jobUrl = alreadySaved;
-  if (!jobUrl) {
-    const owner =
-      (await prisma.user.findUnique({ where: { id: auth.id } })) ??
-      (await prisma.user.findUnique({ where: { email: auth.email } }));
-
-    jobUrl = await prisma.jobUrl.create({
-      data: {
-        platform: savedPlatform,
-        companyApplicationLink: savedOriginal,
-        company: body.company?.trim() || "",
-        role: body.role?.trim() || body.title?.trim() || "",
-        jobPlatformLink: platformLink,
-        stack: skill?.id ?? "",
-        remote: body.remote?.trim() || "",
-        clearanceStatus: body.securityClearance?.trim() || "",
-        jobPostedDate: postedDate ? new Date(postedDate) : null,
-        addedById: owner?.id ?? null,
-      },
+  const saved = await enqueueJobAdd(async () => {
+    const alreadySaved = await findDuplicateJob({
+      companyApplicationLink: savedOriginal,
+      platform: fromPlatform ? savedPlatform : "",
+      platformKey: fromPlatform ? platformLink : "",
     });
-    await rememberBoardFromEmployerUrl(body.company?.trim() || "", savedOriginal).catch(() => undefined);
-  }
 
-  const sheet = await syncJobToSheets(jobUrl.id, auth, Boolean(alreadySaved));
-  return NextResponse.json({ jobUrl, ...sheet });
+    let jobUrl = alreadySaved;
+    if (jobUrl && skill && jobUrl.stack !== skill.id) {
+      jobUrl = await prisma.jobUrl.update({
+        where: { id: jobUrl.id },
+        data: { stack: skill.id },
+      });
+    }
+    if (!jobUrl) {
+      const owner =
+        (await prisma.user.findUnique({ where: { id: auth.id } })) ??
+        (await prisma.user.findUnique({ where: { email: auth.email } }));
+
+      jobUrl = await prisma.jobUrl.create({
+        data: {
+          platform: savedPlatform,
+          companyApplicationLink: savedOriginal,
+          company: body.company?.trim() || "",
+          role: body.role?.trim() || body.title?.trim() || "",
+          jobPlatformLink: platformLink,
+          stack: skill?.id ?? "",
+          remote: body.remote?.trim() || "",
+          clearanceStatus: body.securityClearance?.trim() || "",
+          jobPostedDate: postedDate ? new Date(postedDate) : null,
+          addedById: owner?.id ?? null,
+        },
+      });
+      await rememberBoardFromEmployerUrl(body.company?.trim() || "", savedOriginal).catch(() => undefined);
+    }
+
+    const sheet = await syncJobToSheets(jobUrl.id, auth, Boolean(alreadySaved));
+    return { jobUrl, sheet };
+  });
+
+  if (!saved.sheet) {
+    return NextResponse.json({ error: "That job was not found." }, { status: 404 });
+  }
+  return NextResponse.json({ jobUrl: saved.jobUrl, ...saved.sheet });
 }

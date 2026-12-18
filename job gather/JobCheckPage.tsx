@@ -24,6 +24,56 @@ type JobCheckResult = {
   employerCandidates?: Array<{ url: string; title: string; company: string; location: string }>;
 };
 
+type SessionJob = { source: "linkedin" | "jobright"; payload: Record<string, unknown> };
+
+function requestSignedInJob(url: string) {
+  let host = "";
+  try {
+    host = new URL(url.trim()).hostname.replace(/^www\./, "");
+  } catch {
+    return Promise.resolve(null);
+  }
+  if (!host.endsWith("linkedin.com") && !host.endsWith("jobright.ai")) return Promise.resolve(null);
+  return new Promise<SessionJob | null>((resolve) => {
+    const requestId = crypto.randomUUID();
+    let settled = false;
+    let timer = 0;
+    const finish = (job: SessionJob | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve(job);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window) return;
+      const data = event.data as { type?: string; requestId?: string; job?: { source?: string; payload?: unknown } | null };
+      if (!data || data.requestId !== requestId) return;
+      if (data.type === "apollo-signed-in-job-ack") {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => finish(null), 12000);
+        return;
+      }
+      if (data.type !== "apollo-signed-in-job") return;
+      const job = data.job;
+      if (
+        !job ||
+        (job.source !== "linkedin" && job.source !== "jobright") ||
+        !job.payload ||
+        typeof job.payload !== "object" ||
+        Array.isArray(job.payload)
+      ) {
+        finish(null);
+        return;
+      }
+      finish({ source: job.source, payload: job.payload as Record<string, unknown> });
+    };
+    timer = window.setTimeout(() => finish(null), 500);
+    window.addEventListener("message", onMessage);
+    window.postMessage({ type: "apollo-signed-in-job-request", requestId, url }, window.location.origin);
+  });
+}
+
 const PLATFORM_HOSTS = [
   "linkedin.com",
   "jobright.ai",
@@ -61,10 +111,10 @@ function StatusPill({ value }: { value: string }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${
-        positive ? "bg-neutral-100 text-neutral-800" : "bg-neutral-100 text-neutral-800"
+        positive ? "bg-[#f3f0ea] text-[#1c2740]" : "bg-[#f3f0ea] text-[#1c2740]"
       }`}
     >
-      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-neutral-400 text-[10px]">
+      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#6d7b8a] text-[10px]">
         ✓
       </span>
       {value}
@@ -86,6 +136,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
   const [retrying, setRetrying] = useState(false);
   const [manualUrl, setManualUrl] = useState("");
   const [manualError, setManualError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const avatar = useMemo(() => initials(userName), [userName]);
 
@@ -103,10 +154,15 @@ export function JobCheckPage({ userName }: { userName: string }) {
     setResult(null);
 
     try {
+      const sessionJob = await requestSignedInJob(url);
       const response = await fetch("/api/jobs/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({
+          url,
+          sessionSource: sessionJob?.source || "",
+          sessionPayload: sessionJob?.payload || null,
+        }),
       });
       const data = (await response.json()) as JobCheckResult & { error?: string };
       if (!response.ok) {
@@ -217,26 +273,36 @@ export function JobCheckPage({ userName }: { userName: string }) {
   }
 
   return (
-    <main className="sans min-h-screen bg-neutral-50 text-neutral-900">
-      <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-6 py-3">
+    <main className="sans min-h-screen bg-[#f6f1e8] text-[#1c2740]">
+      <header className="flex items-center justify-between px-6 py-5">
         <div className="flex items-center gap-2.5">
-          <span className="inline-block h-4 w-4 rotate-45 bg-neutral-800" />
-          <span className="text-sm font-semibold tracking-tight">Resume Tailor</span>
+          <span className="grid h-8 w-8 place-items-center text-[#e87722]">
+            <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+              <path fill="currentColor" d="M16 2.5 29.5 28h-6.2L16 12.2 8.7 28H2.5L16 2.5Z" />
+              <path fill="#f6f1e8" d="m16 14 4.2 9.2h-8.4L16 14Z" />
+            </svg>
+          </span>
+          <span className="text-lg font-bold tracking-tight">Apollo Resume Tailor</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="relative">
           <button
-            className="text-sm text-neutral-500 hover:text-neutral-900"
             type="button"
-            onClick={onSignOut}
-          >
-            Sign out
-          </button>
-          <span
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-200 text-xs font-semibold"
-            title={userName}
+            className="grid h-10 w-10 place-items-center rounded-full border-2 border-[#f0b27a] bg-[#f8dcc4] text-sm font-bold text-[#d35400]"
+            aria-expanded={menuOpen}
+            aria-label={`Account menu for ${userName}`}
+            onClick={() => setMenuOpen((open) => !open)}
           >
             {avatar}
-          </span>
+          </button>
+          {menuOpen ? (
+            <button
+              type="button"
+              className="absolute right-0 mt-2 rounded-lg border border-[#e4ddd2] bg-white px-3 py-2 text-sm font-semibold shadow-sm"
+              onClick={onSignOut}
+            >
+              Sign out
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -244,7 +310,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="font-serif text-5xl tracking-tight">Job check</h1>
-            <p className="mt-3 text-lg text-neutral-500">
+            <p className="mt-3 text-lg text-[#6d7b8a]">
               Check the requirements and add the job link.
             </p>
           </div>
@@ -252,7 +318,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
         </div>
 
         <form
-          className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
+          className="mt-8 rounded-2xl border border-[#e6dfd4] bg-white p-6 shadow-sm"
           onSubmit={onCheck}
         >
           <label className="block text-lg font-semibold" htmlFor="job-link">
@@ -260,12 +326,12 @@ export function JobCheckPage({ userName }: { userName: string }) {
           </label>
           <div className="mt-3 flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-400">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#6d7b8a]">
                 <LinkIcon />
               </span>
               <input
                 id="job-link"
-                className="w-full rounded-lg border border-neutral-300 bg-white py-2.5 pr-10 pl-10 outline-none focus:border-neutral-800"
+                className="w-full rounded-lg border border-[#e3dcd2] bg-white py-2.5 pr-10 pl-10 outline-none focus:border-[#e87722]"
                 placeholder="https://jobs.example.com/senior-java-engineer"
                 value={url}
                 onChange={(event) => {
@@ -283,7 +349,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
               />
               {url ? (
                 <button
-                  className="absolute inset-y-0 right-2 text-lg text-neutral-400 hover:text-neutral-700"
+                  className="absolute inset-y-0 right-2 text-lg text-[#6d7b8a] hover:text-[#1c2740]"
                   type="button"
                   aria-label="Clear job link"
                   onClick={() => {
@@ -304,14 +370,14 @@ export function JobCheckPage({ userName }: { userName: string }) {
               ) : null}
             </div>
             <button
-              className="rounded-lg bg-neutral-900 px-5 py-2.5 font-medium text-white disabled:opacity-50"
+              className="rounded-lg bg-[#e87722] px-5 py-2.5 font-medium text-white disabled:opacity-50"
               type="submit"
               disabled={checking || !url.trim()}
             >
               {checking ? "Checking…" : "Check"}
             </button>
             <button
-              className="rounded-lg border border-neutral-300 bg-white px-5 py-2.5 font-medium disabled:opacity-50"
+              className="rounded-lg border border-[#e3dcd2] bg-white px-5 py-2.5 font-medium disabled:opacity-50"
               type="button"
               onClick={onAdd}
               disabled={!result || adding || added}
@@ -321,19 +387,19 @@ export function JobCheckPage({ userName }: { userName: string }) {
           </div>
 
           {result?.duplicate ? (
-            <p className="mt-4 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm text-neutral-800">
+            <p className="mt-4 rounded-lg border border-[#e3dcd2] bg-[#f3f0ea] px-3 py-2 text-sm text-[#1c2740]">
               This job is already saved. The status below is from the saved job. Add attaches it only for profiles that do not have it yet.
             </p>
           ) : null}
 
           {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
-          {sheetNote ? <p className="mt-4 text-sm text-neutral-600">{sheetNote}</p> : null}
+          {sheetNote ? <p className="mt-4 text-sm text-[#3f4a55]">{sheetNote}</p> : null}
           {sheetError ? (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p className="text-sm text-red-700">{sheetError}</p>
               {needsRetry && savedJobId ? (
                 <button
-                  className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium disabled:opacity-50"
+                  className="rounded-lg border border-[#e3dcd2] bg-white px-3 py-1.5 text-sm font-medium disabled:opacity-50"
                   type="button"
                   onClick={() => void onRetry()}
                   disabled={retrying}
@@ -344,11 +410,11 @@ export function JobCheckPage({ userName }: { userName: string }) {
             </div>
           ) : null}
 
-          <dl className="mt-6 divide-y divide-neutral-200 border-t border-neutral-200">
+          <dl className="mt-6 divide-y divide-[#e6dfd4] border-t border-[#e6dfd4]">
             <ResultRow icon={<LinkIcon />} label="Company application link">
               {result?.originalUrl ? (
                 <a
-                  className="break-all text-sm text-neutral-900 underline"
+                  className="break-all text-sm text-[#1c2740] underline"
                   href={result.originalUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -359,8 +425,8 @@ export function JobCheckPage({ userName }: { userName: string }) {
                 <EmptyValue />
               )}
               {result?.reviewRequired ? (
-                <div className="mt-3 rounded-lg border border-neutral-300 bg-neutral-50 p-3">
-                  <p className="text-sm text-neutral-700">
+                <div className="mt-3 rounded-lg border border-[#e3dcd2] bg-[#f6f1e8] p-3">
+                  <p className="text-sm text-[#3f4a55]">
                     {result.reviewReason || "Choose or paste the employer application link."}
                   </p>
                   {result.employerCandidates && result.employerCandidates.length > 0 ? (
@@ -380,9 +446,9 @@ export function JobCheckPage({ userName }: { userName: string }) {
                               {candidate.title || candidate.company || "Job posting"}
                             </span>
                             {candidate.location ? (
-                              <span className="text-neutral-500"> · {candidate.location}</span>
+                              <span className="text-[#6d7b8a]"> · {candidate.location}</span>
                             ) : null}
-                            <span className="block break-all text-neutral-600">{candidate.url}</span>
+                            <span className="block break-all text-[#3f4a55]">{candidate.url}</span>
                           </span>
                         </label>
                       ))}
@@ -393,7 +459,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
                   </label>
                   <input
                     id="manual-employer-link"
-                    className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-800"
+                    className="mt-1 w-full rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm outline-none focus:border-[#e87722]"
                     placeholder="https://boards.greenhouse.io/company/jobs/123"
                     value={manualUrl}
                     onChange={(event) => onManualLink(event.target.value)}
@@ -408,14 +474,14 @@ export function JobCheckPage({ userName }: { userName: string }) {
                   {result.techStack.map((item) => (
                     <span
                       key={item}
-                      className="rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1 text-sm text-neutral-900"
+                      className="rounded-full border border-[#e6dfd4] bg-[#f3f0ea] px-3 py-1 text-sm text-[#1c2740]"
                     >
                       {item}
                     </span>
                   ))}
                 </div>
               ) : (
-                <span className="text-sm text-neutral-400">
+                <span className="text-sm text-[#6d7b8a]">
                   {result ? "None detected" : "—"}
                 </span>
               )}
@@ -438,7 +504,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
 }
 
 function EmptyValue() {
-  return <span className="text-sm text-neutral-400">—</span>;
+  return <span className="text-sm text-[#6d7b8a]">—</span>;
 }
 
 function ResultRow({
@@ -452,13 +518,13 @@ function ResultRow({
 }) {
   return (
     <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
-      <dt className="flex w-full shrink-0 items-center gap-3 text-base font-semibold text-neutral-950 sm:w-64">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-700">
+      <dt className="flex w-full shrink-0 items-center gap-3 text-base font-semibold text-[#1c2740] sm:w-64">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#e6dfd4] bg-[#f6f1e8] text-[#3f4a55]">
           {icon}
         </span>
         {label}
       </dt>
-      <dd className="min-w-0 text-neutral-900">{children}</dd>
+      <dd className="min-w-0 text-[#1c2740]">{children}</dd>
     </div>
   );
 }
@@ -516,15 +582,15 @@ function ShieldIcon() {
 function JobIllustration() {
   return (
     <svg width="160" height="110" viewBox="0 0 160 110" fill="none" aria-hidden="true">
-      <rect x="38" y="18" width="70" height="86" rx="6" fill="#fff" stroke="#d4d4d4" />
-      <rect x="50" y="32" width="46" height="6" rx="3" fill="#e5e5e5" />
-      <rect x="50" y="44" width="38" height="6" rx="3" fill="#e5e5e5" />
-      <rect x="50" y="56" width="42" height="6" rx="3" fill="#e5e5e5" />
-      <rect x="58" y="10" width="70" height="86" rx="6" fill="#fafafa" stroke="#d4d4d4" />
-      <rect x="70" y="24" width="46" height="6" rx="3" fill="#e5e5e5" />
-      <rect x="70" y="36" width="38" height="6" rx="3" fill="#e5e5e5" />
-      <circle cx="118" cy="72" r="22" fill="#fff" stroke="#737373" strokeWidth="4" />
-      <path d="M134 90 146 102" stroke="#737373" strokeWidth="5" strokeLinecap="round" />
+      <rect x="38" y="18" width="70" height="86" rx="6" fill="#fff" stroke="#e6dfd4" />
+      <rect x="50" y="32" width="46" height="6" rx="3" fill="#f3f0ea" />
+      <rect x="50" y="44" width="38" height="6" rx="3" fill="#f3f0ea" />
+      <rect x="50" y="56" width="42" height="6" rx="3" fill="#f3f0ea" />
+      <rect x="58" y="10" width="70" height="86" rx="6" fill="#fff" stroke="#e6dfd4" />
+      <rect x="70" y="24" width="46" height="6" rx="3" fill="#f3f0ea" />
+      <rect x="70" y="36" width="38" height="6" rx="3" fill="#f3f0ea" />
+      <circle cx="118" cy="72" r="22" fill="#fff" stroke="#e87722" strokeWidth="4" />
+      <path d="M134 90 146 102" stroke="#e87722" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }

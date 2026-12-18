@@ -1,8 +1,9 @@
+import { BID_STATUSES } from "@/lib/bid-status";
 import { requirePortal } from "@/lib/require-portal";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
-const STATUSES = ["pending", "done", "failed"] as const;
+const STATUSES = BID_STATUSES;
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await requirePortal("BID");
@@ -12,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const body = (await request.json()) as { status?: string; reason?: string };
   const status = STATUSES.find((item) => item === body.status);
   if (!status) {
-    return NextResponse.json({ error: "Choose Pending, Done, or Failed." }, { status: 400 });
+    return NextResponse.json({ error: "Choose Pending, Success, Failed, Expired, or Scheduled interview." }, { status: 400 });
   }
 
   const account = await prisma.account.findFirst({
@@ -26,13 +27,22 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!account || !bid || bid.profile.accountHold?.accountId !== account.id) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
+  if (bid.bidStatus !== "pending") {
+    return NextResponse.json({ error: "This bid is no longer pending." }, { status: 409 });
+  }
 
   const reason = status === "failed" ? (body.reason ?? "").trim().slice(0, 2000) : "";
+  const appliedAt = new Date();
   const saved = await prisma.jobProfile.update({
     where: { id },
-    data: { bidStatus: status, reason },
-    select: { id: true, bidStatus: true, reason: true },
+    data: { bidStatus: status, reason, bidDate: appliedAt },
+    select: { id: true, bidStatus: true, reason: true, bidDate: true },
   });
 
-  return NextResponse.json({ id: saved.id, status: saved.bidStatus, reason: saved.reason });
+  return NextResponse.json({
+    id: saved.id,
+    status: saved.bidStatus,
+    reason: saved.reason,
+    date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(saved.bidDate),
+  });
 }

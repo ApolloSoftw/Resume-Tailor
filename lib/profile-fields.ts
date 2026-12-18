@@ -81,3 +81,69 @@ export function applyWorkPrompts(history: WorkHistoryItem[], prompts: unknown) {
 export function emptyEducation(): EducationItem {
   return { university: "", degree: "", major: "", startDate: "", endDate: "" };
 }
+
+export type ProfileWrite = {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  age: number | null;
+  address: string;
+  city: string;
+  state: string;
+  linkedinUrl: string;
+  workHistory: WorkHistoryItem[];
+  education: EducationItem[];
+};
+
+export function parseProfileWrite(body: {
+  name?: string;
+  email?: string;
+  password?: string;
+  phone?: string;
+  age?: number | null;
+  address?: string;
+  city?: string;
+  state?: string;
+  linkedinUrl?: string;
+  workHistory?: unknown;
+  education?: unknown;
+}): { profile: ProfileWrite } | { error: string } {
+  const name = body.name?.trim() ?? "";
+  const email = body.email?.trim().toLowerCase() ?? "";
+  if (!name || !email) return { error: "Name and email are required." };
+  const age = body.age === null || body.age === undefined || Number.isNaN(body.age) ? null : Math.trunc(body.age);
+  const linkedinUrl = normalizeLinkedinUrl(body.linkedinUrl ?? "");
+  if (linkedinUrl === null) return { error: "Enter a LinkedIn URL." };
+  return {
+    profile: {
+      name,
+      email,
+      password: body.password ?? "",
+      phone: body.phone?.trim() ?? "",
+      age,
+      address: body.address?.trim() ?? "",
+      city: body.city?.trim() ?? "",
+      state: body.state?.trim() ?? "",
+      linkedinUrl,
+      workHistory: asWorkHistory(body.workHistory),
+      education: asEducation(body.education),
+    },
+  };
+}
+
+function normalizeLinkedinUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) return null;
+    url.protocol = "https:";
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}

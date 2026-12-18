@@ -7,8 +7,8 @@ export default async function Page() {
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
+      name: true,
       email: true,
-      password: true,
       permission: true,
       googleConnectionId: true,
       driveFolderId: true,

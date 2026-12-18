@@ -1,6 +1,9 @@
+import { enqueueJobAdd } from "@/lib/job-add-queue";
 import { syncJobToSheets } from "@/lib/sync-job-sheets";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
+
+export const maxDuration = 300;
 
 export async function POST(
   _request: Request,
@@ -10,7 +13,7 @@ export async function POST(
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const result = await syncJobToSheets(id, auth);
+  const result = await enqueueJobAdd(() => syncJobToSheets(id, auth));
   if (!result) {
     return NextResponse.json({ error: "That job was not found." }, { status: 404 });
   }

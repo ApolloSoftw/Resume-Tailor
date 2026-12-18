@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 const rowButton =
-  "inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium";
+  "inline-flex items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium";
 
 export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
   const router = useRouter();
@@ -43,12 +43,14 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
     );
   }
 
+  const creating = profile.id === "";
+
   async function onSave() {
     setError("");
     setSaving(true);
     try {
-      const response = await fetch(`/api/admin/profiles/${profile.id}`, {
-        method: "PATCH",
+      const response = await fetch(creating ? "/api/admin/profiles" : `/api/admin/profiles/${profile.id}`, {
+        method: creating ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
@@ -84,10 +86,10 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         <span aria-hidden="true" className="text-2xl">
           ←
         </span>
-        <h1 className="font-serif text-5xl tracking-tight">Edit profile</h1>
+        <h1 className="font-serif text-5xl tracking-tight">{creating ? "Add profile" : "Edit profile"}</h1>
       </Link>
 
-      <div className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6">
+      <div className="mt-8 rounded-2xl border border-[#e6dfd4] bg-white p-6">
         <SectionTitle icon={<PersonIcon />} title="Personal information" />
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <Field label="Full name" value={name} onChange={setName} />
@@ -96,14 +98,14 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
             Password
             <span className="relative mt-2 block">
               <input
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 pr-10 font-normal outline-none focus:border-neutral-800"
+                className="w-full rounded-lg border border-[#e3dcd2] px-3 py-2.5 pr-10 font-normal outline-none focus:border-[#e87722]"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
               />
               <button
-                className="absolute inset-y-0 right-2 text-neutral-500"
+                className="absolute inset-y-0 right-2 text-[#6d7b8a]"
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((current) => !current)}
@@ -125,7 +127,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-neutral-200 bg-white p-6">
+      <div className="mt-5 rounded-2xl border border-[#e6dfd4] bg-white p-6">
         <div className="flex items-center justify-between gap-3">
           <SectionTitle icon={<BriefcaseIcon />} title="Work history" />
           <button
@@ -138,7 +140,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         </div>
         <div className="mt-5 space-y-6">
           {workHistory.map((job, index) => (
-            <div key={index} className="grid gap-4 border-t border-neutral-100 pt-5 md:grid-cols-3">
+            <div key={index} className="grid gap-4 border-t border-[#f3eee7] pt-5 md:grid-cols-3">
               <Field label="Role" value={job.role} onChange={(value) => updateJob(index, { role: value })} />
               <Field
                 label="Company"
@@ -179,7 +181,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-neutral-200 bg-white p-6">
+      <div className="mt-5 rounded-2xl border border-[#e6dfd4] bg-white p-6">
         <div className="flex items-center justify-between gap-3">
           <SectionTitle icon={<CapIcon />} title="Education" />
           <button
@@ -192,7 +194,7 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
         </div>
         <div className="mt-5 space-y-6">
           {education.map((item, index) => (
-            <div key={index} className="grid gap-4 border-t border-neutral-100 pt-5 md:grid-cols-3">
+            <div key={index} className="grid gap-4 border-t border-[#f3eee7] pt-5 md:grid-cols-3">
               <Field
                 label="University name"
                 value={item.university}
@@ -242,17 +244,17 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
       <div className="mt-6 flex justify-end gap-3">
         <Link
           href="/admin/profiles"
-          className="rounded-lg border border-neutral-300 bg-white px-5 py-2.5 text-sm font-medium"
+          className="rounded-lg border border-[#e3dcd2] bg-white px-5 py-2.5 text-sm font-medium"
         >
           Cancel
         </Link>
         <button
-          className="rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+          className="rounded-lg bg-[#e87722] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
           type="button"
           disabled={saving}
           onClick={onSave}
         >
-          {saving ? "Saving…" : "Save changes"}
+          {saving ? "Saving…" : creating ? "Save profile" : "Save changes"}
         </button>
       </div>
     </section>
@@ -262,8 +264,8 @@ export function ProfileEditor({ profile }: { profile: ProfileDetails }) {
 function SectionTitle({ icon, title }: { icon: ReactNode; title: string }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-neutral-700">{icon}</span>
-      <span className="h-6 w-px bg-neutral-300" />
+      <span className="text-[#3f4a55]">{icon}</span>
+      <span className="h-6 w-px bg-[#e3dcd2]" />
       <h2 className="text-xl font-semibold">{title}</h2>
     </div>
   );
@@ -287,12 +289,12 @@ function Field({
       {label}
       <span className="relative mt-2 block">
         {icon ? (
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-400">
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#6d7b8a]">
             {icon}
           </span>
         ) : null}
         <input
-          className={`w-full rounded-lg border border-neutral-300 py-2.5 font-normal outline-none focus:border-neutral-800 ${
+          className={`w-full rounded-lg border border-[#e3dcd2] py-2.5 font-normal outline-none focus:border-[#e87722] ${
             icon ? "pr-3 pl-10" : "px-3"
           }`}
           type={type}

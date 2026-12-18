@@ -2,7 +2,8 @@ import { sameJobLink, sameJobPlatform } from "@/lib/job-check";
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
-const HEADERS = ["DATE", "PLATFORM", "COMPANY APPLICATION LINK", "COMPANY", "ROLE", "JOB PLATFORM LINK"];
+const HEADERS = ["DATE", "NO", "PLATFORM", "COMPANY APPLICATION LINK", "COMPANY", "ROLE", "JOB PLATFORM LINK"];
+const LAST_COLUMN = String.fromCharCode("A".charCodeAt(0) + HEADERS.length - 1);
 const BORDER = { style: "SOLID", width: 1, color: { red: 0, green: 0, blue: 0 } };
 
 export type SheetJobRow = {
@@ -81,9 +82,27 @@ async function urlsFolderId(token: string, parentFolderId: string) {
   return ensureFolder(token, parentFolderId, "URLS");
 }
 
-async function ensureSheet(token: string, folderId: string, name: string) {
+async function renameDriveFile(token: string, fileId: string, name: string) {
+  const url = new URL(`https://www.googleapis.com/drive/v3/files/${fileId}`);
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("fields", "id,name");
+  return googleFetch<DriveFile>(token, url.toString(), {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+async function ensureSheet(token: string, folderId: string, name: string, previousNames: string[] = []) {
   const existing = await findChild(token, folderId, name, SHEET_MIME);
   if (existing) return existing.id;
+
+  for (const previousName of previousNames) {
+    if (!previousName || previousName === name) continue;
+    const previous = await findChild(token, folderId, previousName, SHEET_MIME);
+    if (!previous) continue;
+    await renameDriveFile(token, previous.id, name);
+    return previous.id;
+  }
 
   const url = new URL("https://www.googleapis.com/drive/v3/files");
   url.searchParams.set("supportsAllDrives", "true");
@@ -101,7 +120,7 @@ async function ensureSheet(token: string, folderId: string, name: string) {
 async function writeHeader(token: string, spreadsheetId: string) {
   await googleFetch(
     token,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:F1?valueInputOption=RAW`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}1?valueInputOption=RAW`,
     {
       method: "PUT",
       body: JSON.stringify({ values: [HEADERS] }),
@@ -141,15 +160,47 @@ async function borderSheet(token: string, spreadsheetId: string, rowCount: numbe
   });
 }
 
-async function sheetHasJob(token: string, spreadsheetId: string, row: SheetJobRow) {
-  const data = await googleFetch<{ values?: string[][] }>(
-    token,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:F`,
-  );
-  return (data.values ?? []).slice(1).some((existing) => {
-    const platform = existing[1] ?? "";
-    const original = existing[2] ?? "";
-    const platformKey = existing[5] ?? "";
+export function rowsWithDailyNumbers(values: string[][]) {
+  const header = values[0] ?? [];
+  if (header[1] === "NO") return { rows: values.length ? values : [HEADERS], changed: false };
+  const counts = new Map<string, number>();
+  const rows: string[][] = [HEADERS];
+  for (const existing of values.slice(1)) {
+    if (existing.every((cell) => !String(cell ?? "").trim())) {
+      rows.push(Array.from({ length: HEADERS.length }, () => ""));
+      continue;
+    }
+    const date = existing[0] ?? "";
+    const no = (counts.get(date) ?? 0) + 1;
+    counts.set(date, no);
+    rows.push([
+      date,
+      String(no),
+      existing[1] ?? "",
+      existing[2] ?? "",
+      existing[3] ?? "",
+      existing[4] ?? "",
+      existing[5] ?? "",
+    ]);
+  }
+  return { rows, changed: true };
+}
+
+export function nextDailyNo(values: string[][], date: string) {
+  let max = 0;
+  for (const existing of values.slice(1)) {
+    if ((existing[0] ?? "") !== date) continue;
+    const no = Number(existing[1]);
+    if (Number.isFinite(no) && no > max) max = no;
+  }
+  return max + 1;
+}
+
+function sheetHasJob(values: string[][], row: SheetJobRow) {
+  return values.slice(1).some((existing) => {
+    const platform = existing[2] ?? "";
+    const original = existing[3] ?? "";
+    const platformKey = existing[6] ?? "";
     if (sameJobLink(original, row.companyApplicationLink)) return true;
     return Boolean(
       row.platform &&
@@ -165,25 +216,48 @@ export async function appendProfileJobSheet(
   parentFolderId: string,
   sheetName: string,
   row: SheetJobRow,
+  previousNames: string[] = [],
 ) {
   const folderId = await urlsFolderId(token, parentFolderId);
-  const spreadsheetId = await ensureSheet(token, folderId, sheetName);
-  await writeHeader(token, spreadsheetId);
-  const alreadyThere = await sheetHasJob(token, spreadsheetId, row);
+  const spreadsheetId = await ensureSheet(token, folderId, sheetName, previousNames);
+  const current = await googleFetch<{ values?: string[][] }>(
+    token,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}`,
+  );
+  const migrated = rowsWithDailyNumbers(current.values ?? []);
+  if (migrated.changed) {
+    await googleFetch(
+      token,
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}${migrated.rows.length}?valueInputOption=USER_ENTERED`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ values: migrated.rows }),
+      },
+    );
+  }
+  const alreadyThere = sheetHasJob(migrated.rows, row);
   if (!alreadyThere) {
-    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:F:append`);
+    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}:append`);
     url.searchParams.set("valueInputOption", "USER_ENTERED");
     url.searchParams.set("insertDataOption", "INSERT_ROWS");
     await googleFetch(token, url.toString(), {
       method: "POST",
       body: JSON.stringify({
-        values: [[row.date, row.platform, row.companyApplicationLink, row.company, row.role, row.jobPlatformLink]],
+        values: [[
+          row.date,
+          nextDailyNo(migrated.rows, row.date),
+          row.platform,
+          row.companyApplicationLink,
+          row.company,
+          row.role,
+          row.jobPlatformLink,
+        ]],
       }),
     });
   }
   const filled = await googleFetch<{ values?: string[][] }>(
     token,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:F`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}`,
   );
   await borderSheet(token, spreadsheetId, filled.values?.length ?? 1);
   return spreadsheetId;

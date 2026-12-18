@@ -17,12 +17,86 @@ export type ResumeStyleItem = {
 };
 
 const bordered =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
 
 const fieldClass =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800";
+  "w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 
-export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
+const TABS = [
+  {
+    id: "resume",
+    label: "Resume",
+    empty: "No resume styles yet.",
+    folder: "Resume Style",
+    api: "/api/admin/resume-styles",
+  },
+  {
+    id: "cover-letter",
+    label: "Cover letter",
+    empty: "No cover letter styles yet.",
+    folder: "Cover Letter Style",
+    api: "/api/admin/cover-letter-styles",
+  },
+] as const;
+
+export function ResumeStyleList({
+  resumes,
+  coverLetters,
+}: {
+  resumes: ResumeStyleItem[];
+  coverLetters: ResumeStyleItem[];
+}) {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("resume");
+
+  return (
+    <section>
+      <h1 className="font-serif text-5xl tracking-tight">Resume & Cover letter</h1>
+      <div className="mt-8 flex gap-6 border-b border-[#e6dfd4]" role="tablist" aria-label="Style type">
+        {TABS.map((item) => {
+          const selected = item.id === tab;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`-mb-px border-b-2 pb-3 text-sm font-semibold ${
+                selected ? "border-[#e87722] text-[#1c2740]" : "border-transparent text-[#6d7b8a]"
+              }`}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {TABS.map((item) => (
+        <StyleCollection
+          key={item.id}
+          hidden={tab !== item.id}
+          folder={item.folder}
+          empty={item.empty}
+          api={item.api}
+          styles={item.id === "resume" ? resumes : coverLetters}
+        />
+      ))}
+    </section>
+  );
+}
+
+function StyleCollection({
+  hidden,
+  folder,
+  empty,
+  api,
+  styles,
+}: {
+  hidden: boolean;
+  folder: string;
+  empty: string;
+  api: string;
+  styles: ResumeStyleItem[];
+}) {
   const [items, setItems] = useState(styles);
   const [adding, setAdding] = useState(false);
   const [draftName, setDraftName] = useState("");
@@ -61,7 +135,7 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
     setPending("add");
     setError("");
     try {
-      const response = await fetch("/api/admin/resume-styles", {
+      const response = await fetch(api, {
         method: "POST",
         body: styleForm(draftName, draftFile),
       });
@@ -88,7 +162,7 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
     setPending("save");
     setError("");
     try {
-      const response = await fetch(`/api/admin/resume-styles/${id}`, {
+      const response = await fetch(`${api}/${id}`, {
         method: "PATCH",
         body: styleForm(editName, editFile),
       });
@@ -110,7 +184,7 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
     setPending("delete");
     setError("");
     try {
-      const response = await fetch(`/api/admin/resume-styles/${id}`, { method: "DELETE" });
+      const response = await fetch(`${api}/${id}`, { method: "DELETE" });
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
         setError(data.error || "Could not delete this style.");
@@ -126,14 +200,11 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
   }
 
   return (
-    <section>
+    <section className={hidden ? "hidden" : "mt-6"} hidden={hidden}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="font-serif text-5xl tracking-tight">Resume styles</h1>
-          <p className="mt-3 max-w-xl text-sm text-neutral-500">
-            Upload a sample PDF. It is saved in this account&apos;s Google Drive, inside the Resume Style folder.
-          </p>
-        </div>
+        <p className="max-w-xl text-sm text-[#6d7b8a]">
+          Upload a sample PDF. It is saved in this account&apos;s Google Drive, inside the {folder} folder.
+        </p>
         {adding ? (
           <form
             className="flex w-full max-w-xl flex-col gap-2"
@@ -178,15 +249,15 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
 
       {items.length === 0 ? (
-        <p className="mt-8 text-sm text-neutral-500">No resume styles yet.</p>
+        <p className="mt-8 text-sm text-[#6d7b8a]">{empty}</p>
       ) : (
         <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((style) => (
-            <li key={style.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+            <li key={style.id} className="overflow-hidden rounded-2xl border border-[#e6dfd4] bg-white">
               <FirstPage
                 name={style.name}
                 href={style.previewPdf}
-                src={style.hasFile ? `/api/admin/resume-styles/${style.id}/preview?v=${encodeURIComponent(style.updatedAt)}` : ""}
+                src={style.hasFile ? `${api}/${style.id}/preview?v=${encodeURIComponent(style.updatedAt)}` : ""}
               />
               <div className="flex flex-col gap-3 p-4">
                 {editingId === style.id ? (
@@ -213,10 +284,10 @@ export function ResumeStyleList({ styles }: { styles: ResumeStyleItem[] }) {
                       aria-label="Replacement PDF file"
                       onChange={(event) => setEditFile(event.target.files?.[0] ?? null)}
                     />
-                    <p className="text-xs text-neutral-500">Leave the file empty to keep the current PDF.</p>
+                    <p className="text-xs text-[#6d7b8a]">Leave the file empty to keep the current PDF.</p>
                     <div className="flex gap-2">
                       <button
-                        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                        className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                         type="submit"
                         disabled={pending !== null}
                       >
@@ -260,12 +331,12 @@ function FirstPage({ name, href, src }: { name: string; href: string; src: strin
   const [failed, setFailed] = useState(false);
   const frame = (
     <div
-      className={`h-[300px] shrink-0 overflow-x-hidden overflow-y-auto bg-neutral-100 ${
+      className={`h-[300px] shrink-0 overflow-x-hidden overflow-y-auto bg-[#f3f0ea] ${
         !src || failed ? "flex items-center justify-center" : ""
       }`}
     >
       {!src || failed ? (
-        <p className="px-4 text-center text-sm text-neutral-500">
+        <p className="px-4 text-center text-sm text-[#6d7b8a]">
           {src ? "Could not show this PDF." : "No preview"}
         </p>
       ) : (

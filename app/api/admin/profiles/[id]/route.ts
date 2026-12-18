@@ -1,4 +1,4 @@
-import { asEducation, asWorkHistory } from "@/lib/profile-fields";
+import { parseProfileWrite } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { Prisma } from "@prisma/client";
@@ -27,6 +27,7 @@ export async function PATCH(
     workHistory?: unknown;
     education?: unknown;
     techSkillId?: string | null;
+    resumeStyleId?: string | null;
   };
 
   if (body.deleted === true) {
@@ -59,35 +60,36 @@ export async function PATCH(
     });
   }
 
+  if ("resumeStyleId" in body) {
+    const resumeStyleId = body.resumeStyleId;
+    if (resumeStyleId !== null && typeof resumeStyleId !== "string") {
+      return NextResponse.json({ error: "Choose one resume style." }, { status: 400 });
+    }
+    if (resumeStyleId) {
+      const style = await prisma.resumeStyle.findUnique({ where: { id: resumeStyleId } });
+      if (!style) {
+        return NextResponse.json({ error: "That resume style was not found." }, { status: 404 });
+      }
+    }
+    const profile = await prisma.profile.update({
+      where: { id },
+      data: { resumeStyleId },
+      select: { resumeStyle: { select: { id: true, name: true } } },
+    });
+    return NextResponse.json({
+      resumeStyleId: profile.resumeStyle?.id ?? null,
+      resumeStyleName: profile.resumeStyle?.name ?? null,
+    });
+  }
+
   if (typeof body.name === "string") {
-    const name = body.name.trim();
-    const email = body.email?.trim().toLowerCase() ?? "";
-    if (!name || !email) {
-      return NextResponse.json({ error: "Name and email are required." }, { status: 400 });
-    }
-    const age =
-      body.age === null || body.age === undefined || Number.isNaN(body.age) ? null : Math.trunc(body.age);
-    const linkedinUrl = normalizeLinkedinUrl(body.linkedinUrl ?? "");
-    if (linkedinUrl === null) {
-      return NextResponse.json({ error: "Enter a LinkedIn URL." }, { status: 400 });
-    }
+    const parsed = parseProfileWrite(body);
+    if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
     try {
       await prisma.profile.update({
         where: { id },
-        data: {
-          name,
-          email,
-          password: body.password ?? "",
-          phone: body.phone?.trim() ?? "",
-          age,
-          address: body.address?.trim() ?? "",
-          city: body.city?.trim() ?? "",
-          state: body.state?.trim() ?? "",
-          linkedinUrl,
-          workHistory: asWorkHistory(body.workHistory),
-          education: asEducation(body.education),
-        },
+        data: parsed.profile,
       });
       return NextResponse.json({ ok: true });
     } catch (error) {
@@ -108,20 +110,4 @@ export async function PATCH(
   });
 
   return NextResponse.json({ profile });
-}
-
-function normalizeLinkedinUrl(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  try {
-    const url = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    const host = url.hostname.replace(/^www\./, "").toLowerCase();
-    if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) return null;
-    url.protocol = "https:";
-    url.hash = "";
-    return url.toString();
-  } catch {
-    return null;
-  }
 }

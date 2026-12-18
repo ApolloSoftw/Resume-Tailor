@@ -137,19 +137,19 @@ export function ProfileList({
       {items.map((profile) => (
         <li
           key={profile.id}
-          className="grid items-center gap-x-6 gap-y-4 rounded-2xl border border-neutral-200 bg-white px-5 py-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_16rem_auto]"
+          className="grid items-center gap-x-6 gap-y-4 rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_16rem_auto]"
         >
           <div className="flex min-w-0 items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-sm font-semibold">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#f0b27a] bg-[#f8dcc4] text-sm font-bold text-[#d35400]">
               {initials(profile.name)}
             </span>
             <div className="min-w-0">
               <p className="text-lg font-semibold">{profile.name}</p>
-              <p className="mt-1 flex items-center gap-2 text-sm text-neutral-500">
+              <p className="mt-1 flex items-center gap-2 text-sm text-[#6d7b8a]">
                 <MailIcon />
                 <span className="truncate">{profile.email}</span>
               </p>
-              <p className="mt-1 flex items-center gap-2 text-sm text-neutral-500">
+              <p className="mt-1 flex items-center gap-2 text-sm text-[#6d7b8a]">
                 <PhoneIcon />
                 {profile.phone}
               </p>
@@ -157,7 +157,7 @@ export function ProfileList({
           </div>
 
           <div className="w-full text-sm">
-            <p className="text-neutral-500">Added {profile.addedAt}</p>
+            <p className="text-[#6d7b8a]">Added {profile.addedAt}</p>
             <p className="mt-1 font-medium leading-5 break-words">
               {profile.techSkillName ?? "No tech skill"}
             </p>
@@ -174,7 +174,7 @@ export function ProfileList({
             >
               <span
                 className={`relative h-6 w-11 rounded-full ${
-                  profile.enabled ? "bg-neutral-900" : "bg-neutral-300"
+                  profile.enabled ? "bg-[#e87722]" : "bg-[#e3dcd2]"
                 }`}
               >
                 <span
@@ -187,13 +187,13 @@ export function ProfileList({
             </button>
             <Link
               href={`/admin/profiles/${profile.id}/edit`}
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium"
             >
               <PencilIcon />
               Edit
             </Link>
             <button
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium"
+              className="inline-flex items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium"
               type="button"
               onClick={() => openPicker(profile)}
             >
@@ -202,12 +202,12 @@ export function ProfileList({
             </button>
             <Link
               href={`/admin/profiles/${profile.id}/bid`}
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+              className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white"
             >
               Bid
             </Link>
             <button
-              className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60"
               type="button"
               disabled={pendingId === profile.id}
               onClick={() => remove(profile)}
@@ -220,7 +220,7 @@ export function ProfileList({
     </ul>
     {picker ? (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
         onClick={() => setPicker(null)}
       >
         <div
@@ -233,18 +233,18 @@ export function ProfileList({
           <h2 id="tech-stack-title" className="text-xl font-semibold">
             Tech stack
           </h2>
-          <p className="mt-1 text-sm text-neutral-500">{picker.name}</p>
+          <p className="mt-1 text-sm text-[#6d7b8a]">{picker.name}</p>
           <div className="mt-5 space-y-2">
             {skills.length === 0 ? (
-              <p className="text-sm text-neutral-500">No tech skills yet.</p>
+              <p className="text-sm text-[#6d7b8a]">No tech skills yet.</p>
             ) : (
               skills.map((skill) => (
                 <label
                   key={skill.id}
                   className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
                     selectedSkillId === skill.id
-                      ? "border-neutral-900"
-                      : "border-neutral-300"
+                      ? "border-[#e87722]"
+                      : "border-[#e3dcd2]"
                   }`}
                 >
                   <input
@@ -261,14 +261,14 @@ export function ProfileList({
           {pickerError ? <p className="mt-3 text-sm text-red-700">{pickerError}</p> : null}
           <div className="mt-6 flex justify-end gap-2">
             <button
-              className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium"
+              className="rounded-lg border border-[#e3dcd2] bg-white px-4 py-2 text-sm font-medium"
               type="button"
               onClick={() => setPicker(null)}
             >
               Cancel
             </button>
             <button
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+              className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               type="button"
               disabled={!selectedSkillId || savingSkill}
               onClick={() => void saveSkill()}

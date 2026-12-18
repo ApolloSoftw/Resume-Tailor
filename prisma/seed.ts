@@ -103,6 +103,18 @@ async function main() {
     });
   }
 
+  await prisma.account.upsert({
+    where: { email: "jeffreyclarke270@gmail.com" },
+    update: {},
+    create: {
+      name: "Jeffrey Clark",
+      email: "jeffreyclarke270@gmail.com",
+      password: "admin",
+      approved: true,
+      permission: ["admin", "job gather", "bid"],
+    },
+  });
+
   const defaultAccountEmail = process.env.SEED_ACCOUNT_EMAIL?.trim();
   const defaultAccountPassword = process.env.SEED_ACCOUNT_PASSWORD?.trim();
   if (defaultAccountEmail && defaultAccountPassword) {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Gather",
-  "version": "0.2.7",
+  "version": "0.2.9",
   "description": "Check and add the current job page with the local Job Gather app.",
   "background": {
     "service_worker": "background.js"
@@ -22,7 +22,14 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "tabs", "sidePanel", "scripting"],
+  "permissions": ["storage", "tabs", "sidePanel", "scripting", "cookies"],
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
   "host_permissions": [
     "http://localhost:3000/*",
     "http://127.0.0.1:3000/*",

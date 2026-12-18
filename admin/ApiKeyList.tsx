@@ -11,9 +11,9 @@ export type ApiKeyItem = {
 };
 
 const bordered =
-  "inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+  "inline-flex items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
 const field =
-  "rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-neutral-800";
+  "rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 const purposeLabel = "font-semibold uppercase tracking-[0.14em]";
 
 type Draft = {
@@ -86,15 +86,15 @@ export function ApiKeyList({ items }: { items: ApiKeyItem[] }) {
   return (
     <section>
       <h1 className="font-serif text-5xl tracking-tight">API keys</h1>
-      <p className="mt-3 text-lg text-neutral-500">
+      <p className="mt-3 text-lg text-[#6d7b8a]">
         Current status for <span className={purposeLabel}>jobgather</span>, <span className={purposeLabel}>resume</span>, and{" "}
         <span className={purposeLabel}>QA</span>. Stored keys stay hidden.
       </p>
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
 
-      <div className="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+      <div className="mt-8 overflow-hidden rounded-2xl border border-[#e6dfd4] bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-neutral-200 text-neutral-500">
+          <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
               <th className="px-5 py-3 font-medium">Purpose</th>
               <th className="px-5 py-3 font-medium">Model</th>
@@ -108,7 +108,7 @@ export function ApiKeyList({ items }: { items: ApiKeyItem[] }) {
               const open = draft?.purpose === purpose;
               return (
                 <Fragment key={purpose}>
-                  <tr className="border-b border-neutral-100 last:border-b-0">
+                  <tr className="border-b border-[#f3eee7] last:border-b-0">
                     <td className={`px-5 py-4 text-xs ${purposeLabel}`}>{purpose}</td>
                     <td className="px-5 py-4">{item?.model || "—"}</td>
                     <td className="px-5 py-4">{item?.configured ? "Configured" : "Not set"}</td>
@@ -125,7 +125,7 @@ export function ApiKeyList({ items }: { items: ApiKeyItem[] }) {
                     </td>
                   </tr>
                   {open && draft ? (
-                    <tr className="border-b border-neutral-100 last:border-b-0">
+                    <tr className="border-b border-[#f3eee7] last:border-b-0">
                       <td className="px-5 py-4" colSpan={4}>
                         <form
                           className="flex flex-wrap items-center gap-2"
@@ -152,7 +152,7 @@ export function ApiKeyList({ items }: { items: ApiKeyItem[] }) {
                             autoComplete="new-password"
                           />
                           <button
-                            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                            className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                             type="submit"
                             disabled={pending}
                           >

@@ -1,6 +1,9 @@
+import { withLock } from "@/lib/async-lock";
+import { scheduleBidDocuments } from "@/lib/generate-bid-documents";
 import { accessTokenForConnection } from "@/lib/google-oauth";
 import { appendProfileJobSheet } from "@/lib/google-job-sheet";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 export type SheetSyncResult = {
   sheets: string[];
@@ -10,10 +13,18 @@ export type SheetSyncResult = {
   needsRetry: boolean;
 };
 
-export async function syncJobToSheets(
+export function syncJobToSheets(
   jobUrlId: string,
   signer: { id: string; email: string },
   already = true,
+): Promise<SheetSyncResult | null> {
+  return withLock(`job-sheet:${jobUrlId}`, () => syncJobSheet(jobUrlId, signer, already));
+}
+
+async function syncJobSheet(
+  jobUrlId: string,
+  signer: { id: string; email: string },
+  already: boolean,
 ): Promise<SheetSyncResult | null> {
   const job = await prisma.jobUrl.findUnique({ where: { id: jobUrlId } });
   if (!job) return null;
@@ -86,9 +97,11 @@ export async function syncJobToSheets(
   const sheets: string[] = [];
   const failures: string[] = [];
   const skipped: string[] = [];
+  const createdBidIds: string[] = [];
 
   for (const profile of matches) {
-    const sheetName = `${profile.name}_${profile.techSkillId}`;
+    const sheetName = `${profile.id}_${profile.name}`;
+    const previousSheetName = `${profile.name}_${profile.techSkillId}`;
     const bid = await prisma.jobProfile.findUnique({
       where: { jobId_profileId: { jobId: jobUrlId, profileId: profile.id } },
     });
@@ -103,14 +116,20 @@ export async function syncJobToSheets(
     if (existing?.status !== "synced") {
       try {
         const token = await tokenPromise;
-        await appendProfileJobSheet(token, folderId, sheetName, {
-          date,
-          platform: job.platform,
-          companyApplicationLink: job.companyApplicationLink,
-          company: job.company,
-          role: job.role,
-          jobPlatformLink: job.jobPlatformLink,
-        });
+        await appendProfileJobSheet(
+          token,
+          folderId,
+          sheetName,
+          {
+            date,
+            platform: job.platform,
+            companyApplicationLink: job.companyApplicationLink,
+            company: job.company,
+            role: job.role,
+            jobPlatformLink: job.jobPlatformLink,
+          },
+          [previousSheetName],
+        );
         await prisma.jobSheetSync.upsert({
           where: { jobUrlId_profileId: { jobUrlId, profileId: profile.id } },
           create: { jobUrlId, profileId: profile.id, sheetName, status: "synced", error: "" },
@@ -128,16 +147,28 @@ export async function syncJobToSheets(
       }
     }
 
-    await prisma.jobProfile.create({
-      data: {
-        jobId: jobUrlId,
-        profileId: profile.id,
-        already,
-        bidStatus: "pending",
-      },
-    });
-    sheets.push(existing?.sheetName || sheetName);
+    try {
+      const created = await prisma.jobProfile.create({
+        data: {
+          jobId: jobUrlId,
+          profileId: profile.id,
+          already,
+          bidStatus: "pending",
+        },
+        select: { id: true },
+      });
+      createdBidIds.push(created.id);
+      sheets.push(profile.name);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        skipped.push(profile.name);
+        continue;
+      }
+      throw error;
+    }
   }
+
+  scheduleBidDocuments(createdBidIds);
 
   const addedNote = sheets.length > 0 ? `Added to ${sheets.join(", ")}.` : "";
   const skippedNote = skipped.length > 0 ? `Already added for ${skipped.join(", ")}.` : "";

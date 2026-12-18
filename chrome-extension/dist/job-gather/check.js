@@ -245,27 +245,32 @@ function detectSelectedJob() {
     return "";
   };
 
-  let originalJobPost = linkedin ? linkedinApplyLink() : "";
-  for (const anchor of document.querySelectorAll("a[href]")) {
-    const label = (anchor.textContent || "").replace(/\s+/g, " ").trim();
-    if (!/original job post/i.test(label)) continue;
+  const applicationFromAnchor = (anchor) => {
+    const label = `${anchor.getAttribute("aria-label") || ""} ${anchor.innerText || anchor.textContent || ""}`.replace(/\s+/g, " ");
     let destination;
     try {
       destination = new URL(anchor.href, location.href);
     } catch {
-      continue;
+      return null;
     }
     const postedFor = destination.searchParams.get("jr_id") || "";
-    if (jobId && postedFor && postedFor !== jobId) continue;
+    const labeled = /original job post/i.test(label);
+    if (!labeled && !postedFor) return null;
+    if (jobId && postedFor && postedFor !== jobId) return null;
     destination.hash = "";
     destination.searchParams.delete("jr_id");
     const postedHost = destination.hostname.replace(/^www\./, "").toLowerCase();
-    if (postedHost === "jobright.ai" || postedHost.endsWith(".jobright.ai")) continue;
-    if (postedHost === "linkedin.com" || postedHost.endsWith(".linkedin.com")) continue;
-    if (!destination.pathname || destination.pathname === "/") continue;
-    originalJobPost = destination.toString();
-    break;
-  }
+    if (!postedHost.includes(".")) return null;
+    if (postedHost === "jobright.ai" || postedHost.endsWith(".jobright.ai")) return null;
+    if (postedHost === "linkedin.com" || postedHost.endsWith(".linkedin.com")) return null;
+    return { url: destination.toString(), labeled, matched: Boolean(jobId) && postedFor === jobId };
+  };
+  const applicationLinks = [...document.querySelectorAll("a[href]")].map(applicationFromAnchor).filter(Boolean);
+  let originalJobPost =
+    applicationLinks.find((link) => link.matched && link.labeled)?.url ||
+    applicationLinks.find((link) => link.labeled)?.url ||
+    applicationLinks.find((link) => link.matched)?.url ||
+    "";
   if (!originalJobPost && linkedin) originalJobPost = linkedinApplyLink();
 
   const cleanLabel = (value) => {
@@ -347,6 +352,38 @@ function tabPlatform(url) {
   return "";
 }
 
+function signedInJob(url) {
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return Promise.resolve(null);
+  }
+  if (!host.endsWith("linkedin.com") && !host.endsWith("jobright.ai")) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 12000);
+    try {
+      chrome.runtime.sendMessage({ type: "signed-in-job", url }, (job) => {
+        clearTimeout(timer);
+        const payload = job?.payload;
+        if (
+          chrome.runtime.lastError ||
+          (job?.source !== "linkedin" && job?.source !== "jobright") ||
+          !payload ||
+          typeof payload !== "object"
+        ) {
+          resolve(null);
+          return;
+        }
+        resolve(job);
+      });
+    } catch {
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
 async function selectedJobLink() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url || !tabPlatform(tab.url)) {
@@ -420,6 +457,7 @@ checkForm.addEventListener("submit", async (event) => {
       addButton.disabled = !result;
       return;
     }
+    const sessionJob = await signedInJob(url);
     const data = await api(session, "/api/jobs/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -428,6 +466,8 @@ checkForm.addEventListener("submit", async (event) => {
         originalJobPost: selected.platform ? selected.originalJobPost : "",
         company: selected.platform ? selected.company : "",
         role: selected.platform ? selected.role : "",
+        sessionSource: sessionJob?.source || "",
+        sessionPayload: sessionJob?.payload || null,
       }),
     });
     renderResult(data);

@@ -11,9 +11,20 @@ export async function PATCH(
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const body = (await request.json()) as { summaryPrompt?: unknown; workPrompts?: unknown };
+  const body = (await request.json()) as {
+    summaryPrompt?: unknown;
+    includeSummary?: unknown;
+    techSkillPrompt?: unknown;
+    includeTechSkills?: unknown;
+    workPrompts?: unknown;
+  };
   const summary = cleanPrompt(body.summaryPrompt);
   if (summary.error) return NextResponse.json({ error: summary.error }, { status: 400 });
+  const techSkill = cleanPrompt(body.techSkillPrompt);
+  if (techSkill.error) return NextResponse.json({ error: techSkill.error }, { status: 400 });
+  if (typeof body.includeSummary !== "boolean" || typeof body.includeTechSkills !== "boolean") {
+    return NextResponse.json({ error: "Choose whether the resume includes each section." }, { status: 400 });
+  }
 
   const profile = await prisma.profile.findUnique({ where: { id } });
   if (!profile || profile.deletedStatus) {
@@ -25,11 +36,20 @@ export async function PATCH(
 
   await prisma.profile.update({
     where: { id },
-    data: { summaryPrompt: summary.prompt, workHistory: applied.history },
+    data: {
+      summaryPrompt: summary.prompt,
+      includeSummary: body.includeSummary,
+      techSkillPrompt: techSkill.prompt,
+      includeTechSkills: body.includeTechSkills,
+      workHistory: applied.history,
+    },
   });
 
   return NextResponse.json({
     summaryPrompt: summary.prompt,
+    includeSummary: body.includeSummary,
+    techSkillPrompt: techSkill.prompt,
+    includeTechSkills: body.includeTechSkills,
     workPrompts: applied.history.map((job) => job.prompt),
   });
 }

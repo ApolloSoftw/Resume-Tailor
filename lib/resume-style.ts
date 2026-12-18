@@ -11,8 +11,16 @@ export function parseResumeStyleName(value: unknown) {
 }
 
 export function resumeStylePdfName(name: string) {
+  return stylePdfName(name, "resume-style");
+}
+
+export function coverLetterStylePdfName(name: string) {
+  return stylePdfName(name, "cover-letter-style");
+}
+
+function stylePdfName(name: string, fallback: string) {
   const cleaned = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  const base = cleaned.slice(0, 120) || "resume-style";
+  const base = cleaned.slice(0, 120) || fallback;
   return `${base}.pdf`;
 }
 

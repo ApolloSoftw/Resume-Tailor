@@ -1,10 +1,29 @@
 import { companyNameFromUrl } from "@/lib/company-name";
-import { checkJobUrl, isJobPlatformUrl, jobLabel, normalizeJobUrl, platformFromUrl, platformJobKey } from "@/lib/job-check";
+import {
+  checkJobUrl,
+  isJobPlatformUrl,
+  jobLabel,
+  normalizeJobUrl,
+  platformFromUrl,
+  platformJobKey,
+  type SignedInJob,
+} from "@/lib/job-check";
 import { techSkillForRole } from "@/lib/job-skill-match";
 import { findDuplicateJob, savedJobStatus } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
+
+function signedInJob(source: unknown, payload: unknown): SignedInJob | null {
+  if (source !== "linkedin" && source !== "jobright") return null;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  try {
+    if (JSON.stringify(payload).length > 900_000) return null;
+  } catch {
+    return null;
+  }
+  return { source, payload };
+}
 
 async function companyOnSavedJob(
   job: { id: string; company: string; companyApplicationLink: string },
@@ -23,7 +42,14 @@ export async function POST(request: Request) {
   const auth = await requirePortal("JOB_GATHER");
   if (auth instanceof NextResponse) return auth;
 
-  const body = (await request.json()) as { url?: string; originalJobPost?: string; company?: string; role?: string };
+  const body = (await request.json()) as {
+    url?: string;
+    originalJobPost?: string;
+    company?: string;
+    role?: string;
+    sessionSource?: string;
+    sessionPayload?: unknown;
+  };
   const url = normalizeJobUrl(body.url ?? "");
   if (!url) {
     return NextResponse.json({ error: "Enter a valid job link." }, { status: 400 });
@@ -53,7 +79,8 @@ export async function POST(request: Request) {
   }
 
   const originalJobPost = typeof body.originalJobPost === "string" ? body.originalJobPost.slice(0, 2000) : "";
-  const result = await checkJobUrl(url, originalJobPost, { company: pageCompany, role: pageRole });
+  const signedIn = signedInJob(body.sessionSource, body.sessionPayload);
+  const result = await checkJobUrl(url, originalJobPost, { company: pageCompany, role: pageRole }, signedIn);
   const chosen = techSkillForRole(skills, result.engineerRole);
   const checked = {
     ...result,

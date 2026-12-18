@@ -27,6 +27,9 @@ export async function POST(request: Request) {
     if (!account || account.password !== password) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
+    if (!account.approved) {
+      return NextResponse.json({ error: "This account is not approved." }, { status: 403 });
+    }
     if (!roles.includes(role)) {
       return NextResponse.json(
         { error: `This account cannot access the ${role.toLowerCase().replace("_", " ")} portal.` },
@@ -36,7 +39,7 @@ export async function POST(request: Request) {
     const token = await createSession({
       id: account.id,
       email: account.email,
-      name: account.email,
+      name: account.name || account.email,
       role,
     });
     return NextResponse.json(sessionResponse(request, token));

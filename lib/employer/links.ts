@@ -126,6 +126,20 @@ function hostMatches(host: string, suffixes: string[]) {
 
 const CAREERS_INDEX = /^(job-openings|openings|careers|jobs|search|opportunities|all-jobs)$/i;
 
+export function externalApplicationUrl(raw: string) {
+  const cleaned = cleanEmployerUrl(raw);
+  if (!cleaned || isJobPlatformUrl(cleaned)) return "";
+  let url: URL;
+  try {
+    url = new URL(cleaned);
+  } catch {
+    return "";
+  }
+  const host = url.hostname.replace(/^www\./, "").toLowerCase();
+  if (!host.includes(".") || hostMatches(host, SOCIAL_HOSTS)) return "";
+  return cleaned;
+}
+
 export function originalJobPostUrl(raw: string) {
   const cleaned = cleanEmployerUrl(raw);
   if (!cleaned || isJobPlatformUrl(cleaned)) return "";

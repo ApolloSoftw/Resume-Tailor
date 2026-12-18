@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 const RESUME_STYLE_FOLDER = "Resume Style";
+const COVER_LETTER_STYLE_FOLDER = "Cover Letter Style";
+const RESUME_FOLDER = "Resume";
 
 export class DriveActionError extends Error {}
 
@@ -73,7 +75,7 @@ async function targetDrive(signer: { id: string; email: string }): Promise<Drive
   return { token, folderId, connectionId: connection.id };
 }
 
-async function resumeStyleFolderId(token: string, parentFolderId: string) {
+async function ensureChildFolder(token: string, parentFolderId: string, name: string) {
   const parentUrl = new URL(`https://www.googleapis.com/drive/v3/files/${parentFolderId}`);
   parentUrl.searchParams.set("fields", "id,mimeType,trashed");
   parentUrl.searchParams.set("supportsAllDrives", "true");
@@ -82,7 +84,7 @@ async function resumeStyleFolderId(token: string, parentFolderId: string) {
     throw new DriveActionError("The destination folder is no longer available. Choose it again.");
   }
 
-  const existing = await findChild(token, parentFolderId, RESUME_STYLE_FOLDER);
+  const existing = await findChild(token, parentFolderId, name);
   if (existing) return existing.id;
 
   const url = new URL("https://www.googleapis.com/drive/v3/files");
@@ -91,12 +93,24 @@ async function resumeStyleFolderId(token: string, parentFolderId: string) {
   const created = await googleJson<DriveFile>(token, url.toString(), {
     method: "POST",
     body: JSON.stringify({
-      name: RESUME_STYLE_FOLDER,
+      name,
       mimeType: FOLDER_MIME,
       parents: [parentFolderId],
     }),
   });
   return created.id;
+}
+
+async function findFileByName(token: string, parentId: string, name: string) {
+  const query = [`name = '${escapeQuery(name)}'`, `'${parentId}' in parents`, "trashed = false"].join(" and ");
+  const url = new URL("https://www.googleapis.com/drive/v3/files");
+  url.searchParams.set("q", query);
+  url.searchParams.set("fields", "files(id,name,webViewLink)");
+  url.searchParams.set("pageSize", "5");
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("includeItemsFromAllDrives", "true");
+  const data = await googleJson<{ files?: DriveFile[] }>(token, url.toString());
+  return data.files?.[0] ?? null;
 }
 
 async function uploadPdf(token: string, folderId: string, filename: string, bytes: Buffer) {
@@ -162,17 +176,82 @@ async function tokenForConnection(connectionId: string) {
   return accessTokenForConnection(connection.refreshTokenEncrypted);
 }
 
+async function uploadJsonFile(token: string, folderId: string, filename: string, json: string, fileId?: string) {
+  const boundary = `apollo-${crypto.randomUUID()}`;
+  const metadata = JSON.stringify(
+    fileId ? { name: filename, mimeType: "application/json" } : { name: filename, mimeType: "application/json", parents: [folderId] },
+  );
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n`,
+    ),
+    Buffer.from(json, "utf8"),
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
+  const url = fileId
+    ? new URL(`https://www.googleapis.com/upload/drive/v3/files/${fileId}`)
+    : new URL("https://www.googleapis.com/upload/drive/v3/files");
+  url.searchParams.set("uploadType", "multipart");
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("fields", "id,webViewLink");
+  const response = await fetch(url, {
+    method: fileId ? "PATCH" : "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": `multipart/related; boundary=${boundary}`,
+    },
+    body: new Uint8Array(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as DriveFile & { error?: { message?: string } };
+  if (!response.ok || !payload.id) {
+    throw new DriveActionError(payload.error?.message || "Could not save this resume to Google Drive.");
+  }
+  return payload;
+}
+
+export async function uploadResumeJson(
+  signer: { id: string; email: string },
+  filename: string,
+  json: string,
+) {
+  const target = await targetDrive(signer);
+  const folderId = await ensureChildFolder(target.token, target.folderId, RESUME_FOLDER);
+  const existing = await findFileByName(target.token, folderId, filename);
+  const uploaded = await uploadJsonFile(target.token, folderId, filename, json, existing?.id);
+  if (!existing) await shareAnyone(target.token, uploaded.id);
+  const link = await fileLink(target.token, uploaded.id, uploaded.webViewLink || existing?.webViewLink);
+  return { fileId: uploaded.id, link, connectionId: target.connectionId };
+}
+
+async function uploadStylePdf(
+  signer: { id: string; email: string },
+  folderName: string,
+  filename: string,
+  bytes: Buffer,
+) {
+  const target = await targetDrive(signer);
+  const folderId = await ensureChildFolder(target.token, target.folderId, folderName);
+  const uploaded = await uploadPdf(target.token, folderId, filename, bytes);
+  await shareAnyone(target.token, uploaded.id);
+  const link = await fileLink(target.token, uploaded.id, uploaded.webViewLink);
+  return { fileId: uploaded.id, link, connectionId: target.connectionId };
+}
+
 export async function uploadResumeStylePdf(
   signer: { id: string; email: string },
   filename: string,
   bytes: Buffer,
 ) {
-  const target = await targetDrive(signer);
-  const folderId = await resumeStyleFolderId(target.token, target.folderId);
-  const uploaded = await uploadPdf(target.token, folderId, filename, bytes);
-  await shareAnyone(target.token, uploaded.id);
-  const link = await fileLink(target.token, uploaded.id, uploaded.webViewLink);
-  return { fileId: uploaded.id, link, connectionId: target.connectionId };
+  return uploadStylePdf(signer, RESUME_STYLE_FOLDER, filename, bytes);
+}
+
+export async function uploadCoverLetterStylePdf(
+  signer: { id: string; email: string },
+  filename: string,
+  bytes: Buffer,
+) {
+  return uploadStylePdf(signer, COVER_LETTER_STYLE_FOLDER, filename, bytes);
 }
 
 export async function renameResumeStylePdf(connectionId: string, fileId: string, filename: string) {
@@ -201,7 +280,7 @@ export async function deleteResumeStylePdf(connectionId: string, fileId: string)
   throw new DriveActionError(payload.error?.message || "Could not remove the previous PDF from Google Drive.");
 }
 
-export async function downloadResumeStylePdf(connectionId: string, fileId: string) {
+export async function downloadDriveFile(connectionId: string, fileId: string) {
   const token = await tokenForConnection(connectionId);
   if (!token || !fileId) return null;
   const url = new URL(`https://www.googleapis.com/drive/v3/files/${fileId}`);
@@ -211,7 +290,11 @@ export async function downloadResumeStylePdf(connectionId: string, fileId: strin
   if (response.status === 404) return null;
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
-    throw new DriveActionError(payload.error?.message || "Could not load this PDF.");
+    throw new DriveActionError(payload.error?.message || "Could not load this file from Google Drive.");
   }
   return Buffer.from(await response.arrayBuffer());
+}
+
+export async function downloadResumeStylePdf(connectionId: string, fileId: string) {
+  return downloadDriveFile(connectionId, fileId);
 }

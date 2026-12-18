@@ -1,9 +1,10 @@
 "use client";
 
 import { PORTALS } from "@/lib/portals";
+import { saveResponseFile } from "@/lib/save-download";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-export type BidStatus = "pending" | "done" | "failed";
+export type BidStatus = "pending" | "success" | "failed" | "expired" | "scheduled_interview";
 
 export type BidJob = {
   id: string;
@@ -13,6 +14,7 @@ export type BidJob = {
   status: BidStatus;
   reason: string;
   resumeLink: string;
+  coverLetterLink: string;
 };
 
 export type BidProfile = {
@@ -50,6 +52,18 @@ function formatDate(value: string) {
   });
 }
 
+function openingSelection(jobs: BidJob[], today: string) {
+  const open = jobs.find((job) => job.status === "pending");
+  const day = open?.date ?? today;
+  return { day, index: firstPendingIndex(jobs, day) };
+}
+
+function firstPendingIndex(jobs: BidJob[], day: string) {
+  const dated = jobs.filter((job) => job.date === day);
+  const index = dated.findIndex((job) => job.status === "pending");
+  return index < 0 ? 0 : index;
+}
+
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "B";
@@ -59,6 +73,40 @@ function initials(name: string) {
 
 function linkedinLabel(url: string) {
   return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+}
+
+function SectionToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-[#e3dcd2] bg-white text-[#1c2740]"
+      aria-expanded={open}
+      aria-label={open ? `Hide ${label}` : `Show ${label}`}
+      onClick={onClick}
+    >
+      {open ? <EyeOffIcon /> : <EyeIcon />}
+    </button>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <Icon>
+      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </Icon>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <Icon>
+      <path d="M3 3 21 21" />
+      <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" />
+      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" />
+      <path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" />
+    </Icon>
+  );
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -80,8 +128,9 @@ export function BidApplication({
   jobs: BidJob[];
   today: string;
 }) {
-  const [date, setDate] = useState(today);
-  const [jobIndex, setJobIndex] = useState(0);
+  const opening = openingSelection(jobs, today);
+  const [date, setDate] = useState(opening.day);
+  const [jobIndex, setJobIndex] = useState(opening.index);
   const [jobList, setJobList] = useState(jobs);
   const [question, setQuestion] = useState("What is your experience with Java?");
   const [answer, setAnswer] = useState(
@@ -93,6 +142,12 @@ export function BidApplication({
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [generateError, setGenerateError] = useState("");
+  const [answering, setAnswering] = useState(false);
+  const [answerError, setAnswerError] = useState("");
+  const [openSections, setOpenSections] = useState({ personal: true, work: true, education: true });
   const tipTimer = useRef<number | null>(null);
 
   const datedJobs = jobList.filter((job) => job.date === date);
@@ -100,8 +155,10 @@ export function BidApplication({
   const currentJob = datedJobs[safeIndex];
   const jobLink = currentJob?.link ?? "";
   const resumeLink = currentJob?.resumeLink?.trim() ?? "";
+  const coverLetterLink = currentJob?.coverLetterLink?.trim() ?? "";
   const hasResume = resumeLink !== "" && resumeLink.toLowerCase() !== "none";
-  const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && !hasResume;
+  const hasCoverLetter = coverLetterLink !== "" && coverLetterLink.toLowerCase() !== "none";
+  const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && (!hasResume || !hasCoverLetter);
   const currentNumber = datedJobs.length === 0 ? 0 : safeIndex + 1;
   const matched = profiles.find((item) => item.id === currentJob?.profileId) ?? profiles[0];
   const person = matched ?? {
@@ -121,6 +178,9 @@ export function BidApplication({
     setStatus(currentJob?.status ?? "pending");
     setReason(currentJob?.reason ?? "");
     setSaveNote("");
+    setGenerateError("");
+    setAnswerError("");
+    setDownloading(false);
   }, [currentJob?.id]);
 
   function showPreviousJob() {
@@ -159,7 +219,7 @@ export function BidApplication({
   }
 
   async function saveResult() {
-    if (!currentJob) return;
+    if (!currentJob || currentJob.status !== "pending") return;
     setSaving(true);
     setSaveNote("");
     try {
@@ -171,14 +231,16 @@ export function BidApplication({
           reason: status === "failed" ? reason.trim() : "",
         }),
       });
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as { error?: string; date?: string };
       if (!response.ok) {
         setSaveNote(data.error || "Could not save this bid result.");
         return;
       }
       const savedReason = status === "failed" ? reason.trim() : "";
       setJobList((items) =>
-        items.map((item) => (item.id === currentJob.id ? { ...item, status, reason: savedReason } : item)),
+        items.map((item) =>
+          item.id === currentJob.id ? { ...item, status, reason: savedReason, date: data.date || item.date } : item,
+        ),
       );
       setReason(savedReason);
       setSaveNote("Saved");
@@ -186,6 +248,87 @@ export function BidApplication({
       setSaveNote("Could not save this bid result.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function generateResume() {
+    if (!currentJob || generating || !canGenerateResume) return;
+    setGenerating(true);
+    setGenerateError("");
+    try {
+      const response = await fetch(`/api/bid/results/${currentJob.id}/resume`, { method: "POST" });
+      const data = (await response.json()) as { error?: string; resumeLink?: string; coverLetterLink?: string };
+      if (data.resumeLink || data.coverLetterLink) {
+        setJobList((items) =>
+          items.map((item) =>
+            item.id === currentJob.id
+              ? {
+                  ...item,
+                  resumeLink: data.resumeLink || item.resumeLink,
+                  coverLetterLink: data.coverLetterLink || item.coverLetterLink,
+                }
+              : item,
+          ),
+        );
+      }
+      if (!response.ok || !data.resumeLink) {
+        setGenerateError(data.error || "Could not generate this resume.");
+        return;
+      }
+      if (!data.coverLetterLink) {
+        setGenerateError(data.error || "Could not generate the cover letter.");
+      }
+    } catch {
+      setGenerateError("Network error. Please try again.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function downloadResume() {
+    if (!currentJob || downloading || !hasResume) return;
+    setDownloading(true);
+    setGenerateError("");
+    try {
+      const response = await fetch(`/api/bid/results/${currentJob.id}/resume/pdf`);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        setGenerateError(data.error || "Could not download this resume.");
+        return;
+      }
+      await saveResponseFile(response, `${person.name}-Resume.pdf`);
+    } catch {
+      setGenerateError("Could not download this resume.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function generateAnswer() {
+    if (!currentJob || answering) return;
+    const asked = question.trim();
+    if (!asked) {
+      setAnswerError("Enter a question.");
+      return;
+    }
+    setAnswering(true);
+    setAnswerError("");
+    try {
+      const response = await fetch(`/api/bid/results/${currentJob.id}/answer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: asked }),
+      });
+      const data = (await response.json()) as { error?: string; answer?: string };
+      if (!response.ok || !data.answer) {
+        setAnswerError(data.error || "Could not generate an answer.");
+        return;
+      }
+      setAnswer(data.answer);
+    } catch {
+      setAnswerError("Network error. Please try again.");
+    } finally {
+      setAnswering(false);
     }
   }
 
@@ -266,8 +409,9 @@ export function BidApplication({
                 aria-label="Date"
                 className="absolute inset-0 cursor-pointer opacity-0"
                 onChange={(event) => {
-                  setDate(event.target.value);
-                  setJobIndex(0);
+                  const next = event.target.value;
+                  setDate(next);
+                  setJobIndex(firstPendingIndex(jobList, next));
                 }}
               />
             </span>
@@ -330,14 +474,21 @@ export function BidApplication({
         </div>
 
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <Icon>
-              <circle cx="12" cy="8" r="3" />
-              <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
-            </Icon>
-            Personal Details
-          </h2>
-          <div className="mt-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <Icon>
+                <circle cx="12" cy="8" r="3" />
+                <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
+              </Icon>
+              Personal Details
+            </h2>
+            <SectionToggle
+              open={openSections.personal}
+              label="personal details"
+              onClick={() => setOpenSections((current) => ({ ...current, personal: !current.personal }))}
+            />
+          </div>
+          {openSections.personal ? <div className="mt-3">
             {detailRows.map((row) => (
               <button
                 key={row.label}
@@ -349,18 +500,25 @@ export function BidApplication({
                 <span className="text-right">{row.display || "—"}</span>
               </button>
             ))}
-          </div>
+          </div> : null}
         </section>
 
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <Icon>
-              <rect x="3" y="7" width="18" height="13" rx="2" />
-              <path d="M8 7V5h8v2M3 12h18" />
-            </Icon>
-            Work history
-          </h2>
-          <div className="mt-4 overflow-x-auto">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <Icon>
+                <rect x="3" y="7" width="18" height="13" rx="2" />
+                <path d="M8 7V5h8v2M3 12h18" />
+              </Icon>
+              Work history
+            </h2>
+            <SectionToggle
+              open={openSections.work}
+              label="work history"
+              onClick={() => setOpenSections((current) => ({ ...current, work: !current.work }))}
+            />
+          </div>
+          {openSections.work ? <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -408,18 +566,25 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div>
+          </div> : null}
         </section>
 
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
-          <h2 className="flex items-center gap-2 text-lg font-bold">
-            <Icon>
-              <path d="M3 9.5 12 4l9 5.5-9 5.5L3 9.5Z" />
-              <path d="M7 12v4.5c0 .8 2.2 2.5 5 2.5s5-1.7 5-2.5V12" />
-            </Icon>
-            Education
-          </h2>
-          <div className="mt-4 overflow-x-auto">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <Icon>
+                <path d="M3 9.5 12 4l9 5.5-9 5.5L3 9.5Z" />
+                <path d="M7 12v4.5c0 .8 2.2 2.5 5 2.5s5-1.7 5-2.5V12" />
+              </Icon>
+              Education
+            </h2>
+            <SectionToggle
+              open={openSections.education}
+              label="education"
+              onClick={() => setOpenSections((current) => ({ ...current, education: !current.education }))}
+            />
+          </div>
+          {openSections.education ? <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -467,7 +632,7 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div>
+          </div> : null}
         </section>
 
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
@@ -478,26 +643,41 @@ export function BidApplication({
             </Icon>
             Resume
           </h2>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="h-10 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={!canGenerateResume}
-            >
-              Generate resume
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={!hasResume}
-            >
-              <Icon>
-                <path d="M12 4v10" />
-                <path d="m8 10 4 4 4-4" />
-                <path d="M5 18h14" />
-              </Icon>
-              Download
-            </button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="h-10 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!canGenerateResume || generating}
+                onClick={() => void generateResume()}
+              >
+                {generating ? "Generating…" : hasResume ? "Generate cover letter" : "Generate resume"}
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!hasResume || downloading}
+                onClick={() => void downloadResume()}
+              >
+                <Icon>
+                  <path d="M12 4v10" />
+                  <path d="m8 10 4 4 4-4" />
+                  <path d="M5 18h14" />
+                </Icon>
+                {downloading ? "Downloading…" : "Download"}
+              </button>
+              {hasCoverLetter ? (
+                <a
+                  className="inline-flex h-10 items-center rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold"
+                  href={coverLetterLink}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Cover letter
+                </a>
+              ) : null}
+            </div>
+            {generateError ? <p className="text-sm text-red-700">{generateError}</p> : null}
           </div>
         </section>
 
@@ -517,10 +697,16 @@ export function BidApplication({
                 className="h-11 w-full rounded-lg border border-[#e3dcd2] px-3 text-sm outline-none"
               />
             </label>
-            <button type="button" className="h-11 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white">
-              Generate answer
+            <button
+              type="button"
+              className="h-11 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!currentJob || answering}
+              onClick={() => void generateAnswer()}
+            >
+              {answering ? "Generating…" : "Generate answer"}
             </button>
           </div>
+          {answerError ? <p className="text-sm text-red-700">{answerError}</p> : null}
           <label className="mt-4 block">
             <span className="mb-1.5 block text-sm font-bold">Answer</span>
             <span className="relative block">
@@ -554,20 +740,22 @@ export function BidApplication({
           </h2>
           <select
             value={status}
-            disabled={!currentJob}
+            disabled={!currentJob || currentJob.status !== "pending"}
             aria-label="Status"
-            className="h-9 w-32 shrink-0 rounded-lg border border-[#e3dcd2] bg-white px-2 text-sm outline-none"
+            className="h-9 w-52 shrink-0 rounded-lg border border-[#e3dcd2] bg-white px-2 text-sm outline-none disabled:opacity-60"
             onChange={(event) => setStatus(event.target.value as BidStatus)}
           >
             <option value="pending">Pending</option>
-            <option value="done">Done</option>
+            <option value="success">Success</option>
             <option value="failed">Failed</option>
+            <option value="expired">Expired</option>
+            <option value="scheduled_interview">Scheduled interview</option>
           </select>
           {status === "failed" ? (
             <input
               type="text"
               value={reason}
-              disabled={!currentJob}
+              disabled={!currentJob || currentJob.status !== "pending"}
               aria-label="Reason"
               placeholder="Reason"
               className="h-9 min-w-0 flex-1 rounded-lg border border-[#e3dcd2] px-3 text-sm outline-none"
@@ -576,8 +764,8 @@ export function BidApplication({
           ) : null}
           <button
             type="button"
-            className="h-9 shrink-0 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:opacity-40"
-            disabled={!currentJob || saving}
+            className="h-9 shrink-0 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!currentJob || saving || currentJob.status !== "pending"}
             onClick={saveResult}
           >
             {saving ? "Saving…" : "Save"}

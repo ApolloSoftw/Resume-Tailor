@@ -12,32 +12,23 @@ export async function PATCH(
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
-  const body = (await request.json()) as {
-    email?: string;
-    password?: string;
-    permission?: unknown;
-  };
-  const email = body.email?.trim().toLowerCase() ?? "";
-  const password = body.password ?? "";
+  const body = (await request.json()) as { permission?: unknown };
   const permission = asPermissions(body.permission);
-  if (!email || !password || !Array.isArray(body.permission) || permission.length === 0) {
-    return NextResponse.json(
-      { error: "Email, password, and at least one permission are required." },
-      { status: 400 },
-    );
+  if (!Array.isArray(body.permission) || permission.length === 0) {
+    return NextResponse.json({ error: "Choose at least one permission." }, { status: 400 });
   }
 
   try {
     const account = await prisma.account.update({
       where: { id },
-      data: { email, password, permission },
+      data: { permission },
       include: { googleConnection: { select: { email: true } } },
     });
     return NextResponse.json({
       account: {
         id: account.id,
+        name: account.name,
         email: account.email,
-        password: account.password,
         permission: asPermissions(account.permission),
         googleConnectionId: account.googleConnectionId,
         driveFolderId: account.driveFolderId,
