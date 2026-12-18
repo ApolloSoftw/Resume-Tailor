@@ -21,9 +21,7 @@ export async function GET(request: Request) {
   if (sheets.length === 0) {
     return NextResponse.json(
       {
-        error: techSkillId
-          ? "No profile with this tech stack has a URL sheet."
-          : "No profile has a URL sheet yet.",
+        error: "No profile has a URL sheet yet.",
       },
       { status: 404 },
     );
