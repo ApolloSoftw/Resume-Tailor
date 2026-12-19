@@ -5,6 +5,9 @@ const checkButton = document.querySelector("#check");
 const addButton = document.querySelector("#add");
 const duplicateNote = document.querySelector("#duplicate");
 const errorNote = document.querySelector("#error");
+const notice = document.querySelector("#notice");
+const noticeText = document.querySelector("#notice-text");
+const noticeOk = document.querySelector("#notice-ok");
 const sheetNote = document.querySelector("#sheet-note");
 const sheetErrorRow = document.querySelector("#sheet-error-row");
 const sheetError = document.querySelector("#sheet-error");
@@ -33,6 +36,35 @@ function show(element, visible) {
 function showError(message) {
   errorNote.textContent = message;
   show(errorNote, Boolean(message));
+}
+
+function missingJobField(value) {
+  const text = (value || "").trim();
+  return !text || text === "—" || text.toLowerCase() === "untitled job";
+}
+
+function missingAddFields(data) {
+  const missing = [];
+  if (missingJobField(data?.company)) missing.push("company name");
+  if (missingJobField(data?.role || data?.title)) missing.push("role");
+  if (!employerLinkValue(data?.originalUrl || "")) missing.push("company application link");
+  return missing;
+}
+
+function jobAddBlockedMessage(missing) {
+  const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
+  const verb = missing.length === 1 ? "was" : "were";
+  return `This job was not added because the ${list} ${verb} not obtained correctly.`;
+}
+
+function showNotice(message) {
+  noticeText.textContent = message;
+  show(notice, true);
+  noticeOk.focus();
+}
+
+function hideNotice() {
+  show(notice, false);
 }
 
 function setText(element, value) {
@@ -110,7 +142,7 @@ function renderResult(data) {
     setText(fields.role, data?.role || data?.title);
   }
   fields.application.replaceChildren();
-  if (data?.originalUrl) {
+  if (data?.originalUrl && employerLinkValue(data.originalUrl)) {
     markManual(fields.application, false);
     const link = document.createElement("a");
     link.href = data.originalUrl;
@@ -509,9 +541,15 @@ signOutButton.addEventListener("click", async () => {
   location.href = "login.html";
 });
 
+noticeOk.addEventListener("click", hideNotice);
+notice.addEventListener("click", (event) => {
+  if (event.target === notice) hideNotice();
+});
+
 checkForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   showError("");
+  hideNotice();
   show(sheetNote, false);
   show(sheetErrorRow, false);
   savedJobId = "";
@@ -560,7 +598,13 @@ checkForm.addEventListener("submit", async (event) => {
 
 addButton.addEventListener("click", async () => {
   if (!result) return;
+  const missing = missingAddFields(result);
+  if (missing.length > 0) {
+    showNotice(jobAddBlockedMessage(missing));
+    return;
+  }
   showError("");
+  hideNotice();
   addButton.disabled = true;
   addButton.textContent = "Adding…";
   try {
@@ -579,7 +623,9 @@ addButton.addEventListener("click", async () => {
   } catch (error) {
     addButton.disabled = false;
     addButton.textContent = "Add";
-    showError(error instanceof Error ? error.message : "Could not add this job.");
+    const message = error instanceof Error ? error.message : "Could not add this job.";
+    if (/not added|not obtained/i.test(message)) showNotice(message);
+    else showError(message);
   }
 });
 
