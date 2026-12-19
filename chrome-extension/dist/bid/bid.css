@@ -57,6 +57,60 @@ main {
   padding: 16px 14px 24px;
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tab {
+  border: 1px solid #e3dcd2;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: #e87722;
+  border-color: #e87722;
+  color: #fff;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f6f1e8;
+}
+
+.chat .empty {
+  margin: 0;
+  color: #6d7b8a;
+}
+
+.bubble {
+  max-width: 92%;
+  white-space: pre-wrap;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.bubble.question {
+  align-self: flex-end;
+  background: #e87722;
+  color: #fff;
+}
+
+.bubble.answer {
+  align-self: flex-start;
+  background: #fff;
+}
+
 .heading,
 .actions,
 .section-head,
@@ -126,6 +180,10 @@ section {
   border: 1px solid #e6dfd4;
   border-radius: 14px;
   background: #fff;
+}
+
+section[hidden] {
+  display: none;
 }
 
 label {

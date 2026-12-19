@@ -2,7 +2,7 @@
 
 import { CopyIcon, HoverTip, IconAction, iconButtonClass, PencilIcon, TrashIcon } from "@/admin/icon-actions";
 import { newYorkDateKey } from "@/lib/new-york-day";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type JobUrlItem = {
   id: string;
@@ -107,6 +107,16 @@ export function JobUrlList({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [copiedId, setCopiedId] = useState("");
+  const [deleting, setDeleting] = useState<JobUrlItem | null>(null);
+
+  useEffect(() => {
+    if (!deleting) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setDeleting(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleting]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -187,9 +197,12 @@ export function JobUrlList({
     }
   }
 
+  function askRemove(job: JobUrlItem) {
+    setError("");
+    setDeleting(job);
+  }
+
   async function remove(job: JobUrlItem) {
-    const label = [job.company, job.role].filter(Boolean).join(" — ") || "this job URL";
-    if (!window.confirm(`Delete ${label}?`)) return;
     setPending(true);
     setError("");
     try {
@@ -201,6 +214,7 @@ export function JobUrlList({
       }
       setItems((current) => current.filter((item) => item.id !== job.id));
       if (editingId === job.id) cancelForm();
+      setDeleting(null);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -407,7 +421,7 @@ export function JobUrlList({
                       <IconAction tip="Edit" disabled={pending} onClick={() => startEdit(job)}>
                         <PencilIcon />
                       </IconAction>
-                      <IconAction tip="Delete" disabled={pending} onClick={() => void remove(job)}>
+                      <IconAction tip="Delete" disabled={pending} onClick={() => askRemove(job)}>
                         <TrashIcon />
                       </IconAction>
                     </div>
@@ -446,6 +460,48 @@ export function JobUrlList({
           </button>
         </div>
       </div>
+      {deleting ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
+          onClick={() => {
+            if (!pending) setDeleting(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-job-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="delete-job-title" className="text-xl font-semibold">
+              Delete job URL
+            </h2>
+            <p className="mt-2 text-sm text-[#3f4a55]">
+              Delete {[deleting.company, deleting.role].filter(Boolean).join(" — ") || "this job URL"}?
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                className="rounded-lg border border-[#e3dcd2] bg-white px-4 py-2 text-sm font-medium"
+                type="button"
+                disabled={pending}
+                autoFocus
+                onClick={() => setDeleting(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                type="button"
+                disabled={pending}
+                onClick={() => void remove(deleting)}
+              >
+                {pending ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

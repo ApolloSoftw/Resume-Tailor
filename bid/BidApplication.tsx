@@ -1,7 +1,7 @@
 "use client";
 
 import { PORTALS } from "@/lib/portals";
-import { saveResponseFile } from "@/lib/save-download";
+import { chooseSaveFile, saveResponseFile } from "@/lib/save-download";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 export type BidStatus = "pending" | "success" | "failed" | "expired" | "scheduled_interview";
@@ -42,16 +42,6 @@ export type BidProfile = {
   }>;
 };
 
-function formatDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return value;
-  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 function openingSelection(jobs: BidJob[], today: string) {
   const open = jobs.find((job) => job.status === "pending");
   const day = open?.date ?? today;
@@ -73,40 +63,6 @@ function initials(name: string) {
 
 function linkedinLabel(url: string) {
   return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
-}
-
-function SectionToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="grid h-9 w-9 place-items-center rounded-lg border border-[#e3dcd2] bg-white text-[#1c2740]"
-      aria-expanded={open}
-      aria-label={open ? `Hide ${label}` : `Show ${label}`}
-      onClick={onClick}
-    >
-      {open ? <EyeOffIcon /> : <EyeIcon />}
-    </button>
-  );
-}
-
-function EyeIcon() {
-  return (
-    <Icon>
-      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" />
-      <circle cx="12" cy="12" r="2.5" />
-    </Icon>
-  );
-}
-
-function EyeOffIcon() {
-  return (
-    <Icon>
-      <path d="M3 3 21 21" />
-      <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" />
-      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" />
-      <path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" />
-    </Icon>
-  );
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -133,9 +89,8 @@ export function BidApplication({
   const [jobIndex, setJobIndex] = useState(opening.index);
   const [jobList, setJobList] = useState(jobs);
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState(
-    "I built Java and Spring Boot services at Northstar Labs, where I worked on API design, testing, and production support.",
-  );
+  const [chat, setChat] = useState<Array<{ id: string; question: string; answer: string }>>([]);
+  const [tab, setTab] = useState<"resume" | "history" | "questions">("resume");
   const [menuOpen, setMenuOpen] = useState(false);
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const [status, setStatus] = useState<BidStatus>("pending");
@@ -150,8 +105,8 @@ export function BidApplication({
   const [generateError, setGenerateError] = useState("");
   const [answering, setAnswering] = useState(false);
   const [answerError, setAnswerError] = useState("");
-  const [openSections, setOpenSections] = useState({ personal: true, work: true, education: true });
   const tipTimer = useRef<number | null>(null);
+  const chatEnd = useRef<HTMLDivElement | null>(null);
 
   const datedJobs = jobList.filter((job) => job.date === date);
   const safeIndex = datedJobs.length === 0 ? 0 : Math.min(jobIndex, datedJobs.length - 1);
@@ -162,6 +117,10 @@ export function BidApplication({
   const hasResume = resumeLink !== "" && resumeLink.toLowerCase() !== "none";
   const hasCoverLetter = coverLetterLink !== "" && coverLetterLink.toLowerCase() !== "none";
   const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && (!hasResume || !hasCoverLetter);
+  const canSaveResult =
+    Boolean(currentJob) &&
+    currentJob.status === "pending" &&
+    (status === "success" || status === "failed" || status === "expired");
   const currentNumber = datedJobs.length === 0 ? 0 : safeIndex + 1;
   const matched = profiles.find((item) => item.id === currentJob?.profileId) ?? profiles[0];
   const person = matched ?? {
@@ -187,7 +146,27 @@ export function BidApplication({
     setDownloadingLetter(false);
     setOpeningSheet(false);
     setSheetError("");
+    setQuestion("");
+    setChat([]);
+    if (!currentJob?.id) return;
+    const jobId = currentJob.id;
+    let cancelled = false;
+    void fetch(`/api/bid/results/${jobId}/answer`)
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as {
+          answers?: Array<{ id: string; question: string; answer: string }>;
+        };
+        if (!cancelled && response.ok) setChat(data.answers ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [currentJob?.id]);
+
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ block: "end" });
+  }, [chat, answering, tab]);
 
   function showPreviousJob() {
     if (safeIndex > 0) setJobIndex(safeIndex - 1);
@@ -225,7 +204,7 @@ export function BidApplication({
   }
 
   async function saveResult() {
-    if (!currentJob || currentJob.status !== "pending") return;
+    if (!canSaveResult || saving) return;
     setSaving(true);
     setSaveNote("");
     try {
@@ -293,6 +272,8 @@ export function BidApplication({
 
   async function downloadResume() {
     if (!currentJob || downloading || !hasResume) return;
+    const picked = await chooseSaveFile(`${person.name}-Resume.pdf`);
+    if (picked === "cancelled") return;
     setDownloading(true);
     setGenerateError("");
     try {
@@ -302,7 +283,7 @@ export function BidApplication({
         setGenerateError(data.error || "Could not download this resume.");
         return;
       }
-      await saveResponseFile(response, `${person.name}-Resume.pdf`);
+      await saveResponseFile(response, `${person.name}-Resume.pdf`, picked);
     } catch {
       setGenerateError("Could not download this resume.");
     } finally {
@@ -312,6 +293,8 @@ export function BidApplication({
 
   async function downloadCoverLetter() {
     if (!currentJob || downloadingLetter || !hasCoverLetter) return;
+    const picked = await chooseSaveFile(`${person.name}-Cover-Letter.pdf`);
+    if (picked === "cancelled") return;
     setDownloadingLetter(true);
     setGenerateError("");
     try {
@@ -321,7 +304,7 @@ export function BidApplication({
         setGenerateError(data.error || "Could not download this cover letter.");
         return;
       }
-      await saveResponseFile(response, `${person.name}-Cover-Letter.pdf`);
+      await saveResponseFile(response, `${person.name}-Cover-Letter.pdf`, picked);
     } catch {
       setGenerateError("Could not download this cover letter.");
     } finally {
@@ -365,14 +348,18 @@ export function BidApplication({
       const response = await fetch(`/api/bid/results/${currentJob.id}/answer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: asked }),
+        body: JSON.stringify({ text: asked }),
       });
-      const data = (await response.json()) as { error?: string; answer?: string };
-      if (!response.ok || !data.answer) {
+      const data = (await response.json()) as {
+        error?: string;
+        answers?: Array<{ id: string; question: string; answer: string }>;
+      };
+      if (!response.ok || !data.answers?.length) {
         setAnswerError(data.error || "Could not generate an answer.");
         return;
       }
-      setAnswer(data.answer);
+      setChat((current) => [...current, ...data.answers!]);
+      setQuestion("");
     } catch {
       setAnswerError("Network error. Please try again.");
     } finally {
@@ -381,7 +368,11 @@ export function BidApplication({
   }
 
   async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "BID" }),
+    });
     window.location.href = PORTALS.bid.loginPath;
   }
 
@@ -462,25 +453,18 @@ export function BidApplication({
         <div className="grid items-end gap-4 md:grid-cols-[220px_minmax(0,1fr)_auto]">
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Date</span>
-            <span className="relative flex h-11 items-center rounded-lg border border-[#e3dcd2] bg-white px-3">
-              <Icon>
-                <rect x="4" y="5" width="16" height="15" rx="2" />
-                <path d="M8 3.5v3M16 3.5v3M4 9.5h16" />
-              </Icon>
-              <span className="ml-2 flex-1 text-sm">{formatDate(date)}</span>
-              <span className="text-xs text-[#6d7b8a]">▾</span>
-              <input
-                type="date"
-                value={date}
-                aria-label="Date"
-                className="absolute inset-0 cursor-pointer opacity-0"
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setDate(next);
-                  setJobIndex(firstPendingIndex(jobList, next));
-                }}
-              />
-            </span>
+            <input
+              type="date"
+              value={date}
+              aria-label="Date"
+              className="h-11 w-full rounded-lg border border-[#e3dcd2] bg-white px-3 text-sm outline-none focus:border-[#e87722]"
+              onChange={(event) => {
+                const next = event.target.value;
+                if (!next) return;
+                setDate(next);
+                setJobIndex(firstPendingIndex(jobList, next));
+              }}
+            />
           </label>
 
           <label className="block min-w-0">
@@ -539,6 +523,30 @@ export function BidApplication({
           </div>
         </div>
 
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bid sections">
+          {(
+            [
+              ["resume", "Resume"],
+              ["history", "Work history & education"],
+              ["questions", "Questions and answers"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                tab === id ? "bg-[#e87722] text-white" : "border border-[#e3dcd2] bg-white text-[#1c2740]"
+              }`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "resume" ? (
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -548,13 +556,8 @@ export function BidApplication({
               </Icon>
               Personal Details
             </h2>
-            <SectionToggle
-              open={openSections.personal}
-              label="personal details"
-              onClick={() => setOpenSections((current) => ({ ...current, personal: !current.personal }))}
-            />
           </div>
-          {openSections.personal ? <div className="mt-3">
+          <div className="mt-3">
             {detailRows.map((row) => (
               <button
                 key={row.label}
@@ -566,9 +569,12 @@ export function BidApplication({
                 <span className="text-right">{row.display || "—"}</span>
               </button>
             ))}
-          </div> : null}
+          </div>
         </section>
+        ) : null}
 
+        {tab === "history" ? (
+        <>
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -578,13 +584,8 @@ export function BidApplication({
               </Icon>
               Work history
             </h2>
-            <SectionToggle
-              open={openSections.work}
-              label="work history"
-              onClick={() => setOpenSections((current) => ({ ...current, work: !current.work }))}
-            />
           </div>
-          {openSections.work ? <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -632,7 +633,7 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div> : null}
+          </div>
         </section>
 
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
@@ -644,13 +645,8 @@ export function BidApplication({
               </Icon>
               Education
             </h2>
-            <SectionToggle
-              open={openSections.education}
-              label="education"
-              onClick={() => setOpenSections((current) => ({ ...current, education: !current.education }))}
-            />
           </div>
-          {openSections.education ? <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -698,9 +694,12 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div> : null}
+          </div>
         </section>
+        </>
+        ) : null}
 
+        {tab === "resume" ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <Icon>
@@ -749,7 +748,9 @@ export function BidApplication({
             {generateError ? <p className="text-sm text-red-700">{generateError}</p> : null}
           </div>
         </section>
+        ) : null}
 
+        {tab === "questions" ? (
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <Icon>
@@ -757,13 +758,44 @@ export function BidApplication({
             </Icon>
             Questions and answers
           </h2>
+          <div className="mt-4 flex max-h-[28rem] flex-col gap-3 overflow-y-auto rounded-lg bg-[#f6f1e8] p-3">
+            {chat.length === 0 && !answering ? (
+              <p className="text-sm text-[#6d7b8a]">Paste one or more questions, then send them.</p>
+            ) : null}
+            {chat.map((item) => (
+              <div key={item.id} className="flex flex-col gap-2">
+                <p className="ml-auto max-w-[90%] whitespace-pre-wrap rounded-2xl bg-[#e87722] px-3 py-2 text-sm text-white">
+                  {item.question}
+                </p>
+                <div className="relative max-w-[90%] rounded-2xl bg-white px-3 py-2 pr-10 text-sm whitespace-pre-wrap">
+                  {item.answer}
+                  <button
+                    type="button"
+                    className="absolute top-2 right-2 grid h-7 w-7 place-items-center rounded-md text-[#1c2740]"
+                    aria-label="Copy answer"
+                    onClick={(event) => copyText(item.answer, event)}
+                  >
+                    <Icon>
+                      <rect x="8" y="8" width="11" height="11" rx="1.5" />
+                      <path d="M5 15.5V5.5A1.5 1.5 0 0 1 6.5 4H15" />
+                    </Icon>
+                  </button>
+                </div>
+              </div>
+            ))}
+            {answering ? <p className="text-sm text-[#6d7b8a]">Answering…</p> : null}
+            <div ref={chatEnd} />
+          </div>
+          {answerError ? <p className="mt-3 text-sm text-red-700">{answerError}</p> : null}
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="block min-w-0 flex-1">
-              <span className="mb-1.5 block text-sm font-bold">Question</span>
-              <input
+              <span className="mb-1.5 block text-sm font-bold">Questions</span>
+              <textarea
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                className="h-11 w-full rounded-lg border border-[#e3dcd2] px-3 text-sm outline-none"
+                rows={4}
+                placeholder="Paste one question per line"
+                className="w-full resize-y rounded-lg border border-[#e3dcd2] px-3 py-3 text-sm outline-none"
               />
             </label>
             <button
@@ -772,35 +804,14 @@ export function BidApplication({
               disabled={!currentJob || answering}
               onClick={() => void generateAnswer()}
             >
-              {answering ? "Generating…" : "Generate answer"}
+              {answering ? "Sending…" : "Send"}
             </button>
           </div>
-          {answerError ? <p className="text-sm text-red-700">{answerError}</p> : null}
-          <label className="mt-4 block">
-            <span className="mb-1.5 block text-sm font-bold">Answer</span>
-            <span className="relative block">
-              <textarea
-                value={answer}
-                onChange={(event) => setAnswer(event.target.value)}
-                rows={4}
-                className="w-full resize-y rounded-lg border border-[#e3dcd2] px-3 py-3 pr-10 text-sm outline-none"
-              />
-              <button
-                type="button"
-                className="absolute top-2 right-2 grid h-8 w-8 place-items-center rounded-md text-[#1c2740]"
-                aria-label="Copy answer"
-                onClick={(event) => copyText(answer, event)}
-              >
-                <Icon>
-                  <rect x="8" y="8" width="11" height="11" rx="1.5" />
-                  <path d="M5 15.5V5.5A1.5 1.5 0 0 1 6.5 4H15" />
-                </Icon>
-              </button>
-            </span>
-          </label>
         </section>
+        ) : null}
 
-        <section className="flex h-14 items-center gap-3 rounded-xl border border-[#e6dfd4] bg-white px-4">
+        {tab === "resume" ? (
+        <section className="flex min-h-14 flex-wrap items-center gap-3 rounded-xl border border-[#e6dfd4] bg-white px-4 py-3">
           <h2 className="flex shrink-0 items-center gap-2 text-base font-bold">
             <Icon>
               <path d="M5 12.5 9.2 17 19 7" />
@@ -818,7 +829,9 @@ export function BidApplication({
             <option value="success">Success</option>
             <option value="failed">Failed</option>
             <option value="expired">Expired</option>
-            <option value="scheduled_interview">Scheduled interview</option>
+            {status === "scheduled_interview" ? (
+              <option value="scheduled_interview">Scheduled interview</option>
+            ) : null}
           </select>
           {status === "failed" ? (
             <input
@@ -834,13 +847,14 @@ export function BidApplication({
           <button
             type="button"
             className="h-9 shrink-0 rounded-lg bg-[#e87722] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-            disabled={!currentJob || saving || currentJob.status !== "pending"}
+            disabled={!canSaveResult || saving}
             onClick={saveResult}
           >
             {saving ? "Saving…" : "Save"}
           </button>
           {saveNote ? <span className="shrink-0 text-sm">{saveNote}</span> : null}
         </section>
+        ) : null}
       </main>
       {tip ? (
         <span

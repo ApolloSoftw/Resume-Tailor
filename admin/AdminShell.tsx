@@ -36,7 +36,11 @@ export function AdminShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function onSignOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "ADMIN" }),
+    });
     window.location.href = PORTALS.admin.loginPath;
   }
 

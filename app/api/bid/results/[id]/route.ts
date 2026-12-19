@@ -3,7 +3,6 @@ import { BID_STATUSES } from "@/lib/bid-status";
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
-import { publishInterviewResume } from "@/lib/schedule-interview";
 import { NextResponse } from "next/server";
 
 const STATUSES = BID_STATUSES;
@@ -15,8 +14,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const body = (await request.json()) as { status?: string; reason?: string };
   const status = STATUSES.find((item) => item === body.status);
-  if (!status) {
-    return NextResponse.json({ error: "Choose Pending, Success, Failed, Expired, or Scheduled interview." }, { status: 400 });
+  if (!status || status === "scheduled_interview") {
+    return NextResponse.json({ error: "Choose Pending, Success, Failed, or Expired." }, { status: 400 });
   }
 
   const bid = await prisma.jobProfile.findUnique({
@@ -42,19 +41,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const reason = status === "failed" ? (body.reason ?? "").trim().slice(0, 2000) : "";
   const appliedAt = new Date();
   const detail = jobActivityDetail(bid.jobUrl.company, bid.jobUrl.role, bid.profile.name);
-  if (status === "scheduled_interview") {
-    const published = await publishInterviewResume(id, { bidDate: appliedAt, actor: auth, detail });
-    if ("error" in published) {
-      return NextResponse.json({ error: published.error }, { status: published.status });
-    }
-    return NextResponse.json({
-      id,
-      status: "scheduled_interview",
-      reason: "",
-      resumePdfLink: published.resumePdfLink,
-      date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(appliedAt),
-    });
-  }
 
   const saved = await prisma.jobProfile.update({
     where: { id },

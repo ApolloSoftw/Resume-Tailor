@@ -49,31 +49,34 @@
         </div>
       </div>
 
-      <section>
+      <div class="tabs" role="tablist" aria-label="Bid sections">
+        <button id="tab-resume" class="tab active" type="button" role="tab" aria-selected="true">Resume</button>
+        <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false">Work history & education</button>
+        <button id="tab-questions" class="tab" type="button" role="tab" aria-selected="false">Questions and answers</button>
+      </div>
+
+      <section id="panel-personal">
         <div class="section-head">
           <h2>Personal details</h2>
-          <button id="toggle-personal" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide personal details"></button>
         </div>
         <div id="personal"></div>
       </section>
 
-      <section>
+      <section id="panel-work" hidden>
         <div class="section-head">
           <h2>Work history</h2>
-          <button id="toggle-work" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide work history"></button>
         </div>
         <div id="work"></div>
       </section>
 
-      <section>
+      <section id="panel-education" hidden>
         <div class="section-head">
           <h2>Education</h2>
-          <button id="toggle-education" class="icon-btn" type="button" aria-expanded="true" aria-label="Hide education"></button>
         </div>
         <div id="education"></div>
       </section>
 
-      <section>
+      <section id="panel-resume">
         <h2>Resume</h2>
         <div class="actions">
           <button id="generate" type="button">Generate</button>
@@ -83,22 +86,18 @@
         <p id="generate-error" class="error" hidden></p>
       </section>
 
-      <section>
+      <section id="panel-questions" hidden>
         <h2>Questions and answers</h2>
+        <div id="chat" class="chat"></div>
         <label>
-          Question
-          <input id="question" type="text" />
+          Questions
+          <textarea id="question" rows="4" placeholder="Paste one question per line"></textarea>
         </label>
-        <button id="answer-generate" type="button">Generate answer</button>
+        <button id="answer-generate" type="button">Send</button>
         <p id="answer-error" class="error" hidden></p>
-        <label>
-          Answer
-          <textarea id="answer" rows="4"></textarea>
-        </label>
-        <button id="copy-answer" type="button">Copy answer</button>
       </section>
 
-      <section>
+      <section id="panel-result">
         <h2>Bid result</h2>
         <div class="result-row">
           <select id="status">
@@ -106,7 +105,6 @@
             <option value="success">Success</option>
             <option value="failed">Failed</option>
             <option value="expired">Expired</option>
-            <option value="scheduled_interview">Scheduled interview</option>
           </select>
           <input id="reason" type="text" placeholder="Reason" hidden />
         </div>

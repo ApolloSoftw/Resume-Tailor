@@ -19,41 +19,36 @@ const generateError = document.querySelector("#generate-error");
 const questionInput = document.querySelector("#question");
 const answerButton = document.querySelector("#answer-generate");
 const answerError = document.querySelector("#answer-error");
-const answerInput = document.querySelector("#answer");
-const copyAnswerButton = document.querySelector("#copy-answer");
+const chat = document.querySelector("#chat");
+const tabButtons = {
+  resume: document.querySelector("#tab-resume"),
+  history: document.querySelector("#tab-history"),
+  questions: document.querySelector("#tab-questions"),
+};
+const panels = {
+  personal: document.querySelector("#panel-personal"),
+  work: document.querySelector("#panel-work"),
+  education: document.querySelector("#panel-education"),
+  resume: document.querySelector("#panel-resume"),
+  questions: document.querySelector("#panel-questions"),
+  result: document.querySelector("#panel-result"),
+};
 const statusInput = document.querySelector("#status");
 const reasonInput = document.querySelector("#reason");
 const saveButton = document.querySelector("#save");
 const saveNote = document.querySelector("#save-note");
 const copiedNote = document.querySelector("#copied");
-const sectionToggles = {
-  personal: document.querySelector("#toggle-personal"),
-  work: document.querySelector("#toggle-work"),
-  education: document.querySelector("#toggle-education"),
-};
-const sectionBodies = {
-  personal,
-  work,
-  education,
-};
-const sectionLabels = {
-  personal: "personal details",
-  work: "work history",
-  education: "education",
-};
-
 let session = { server: DEFAULT_SERVER, token: "" };
 let profiles = [];
 let jobs = [];
 let date = "";
 let jobIndex = 0;
 let busy = false;
+let tab = "resume";
+let chatItems = [];
+let chatJobId = "";
+let shownJobId = "";
 let copiedTimer = 0;
-const openSections = { personal: true, work: true, education: true };
-
-const eyeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></svg>`;
-const eyeOffIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21" /><path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" /><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" /><path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" /></svg>`;
-
 function show(element, visible) {
   element.hidden = !visible;
 }
@@ -172,14 +167,65 @@ function renderHistory(target, headings, rows, empty) {
   target.append(list);
 }
 
-function renderSectionToggles() {
-  for (const key of Object.keys(openSections)) {
-    const open = openSections[key];
-    const button = sectionToggles[key];
-    button.innerHTML = open ? eyeOffIcon : eyeIcon;
-    button.setAttribute("aria-expanded", open ? "true" : "false");
-    button.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${sectionLabels[key]}`);
-    show(sectionBodies[key], open);
+function renderTabs() {
+  for (const [key, button] of Object.entries(tabButtons)) {
+    const active = tab === key;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  }
+  show(panels.personal, tab === "resume");
+  show(panels.resume, tab === "resume");
+  show(panels.result, tab === "resume");
+  show(panels.work, tab === "history");
+  show(panels.education, tab === "history");
+  show(panels.questions, tab === "questions");
+}
+
+function renderChat() {
+  chat.replaceChildren();
+  if (chatItems.length === 0) {
+    const note = document.createElement("p");
+    note.className = "empty";
+    note.textContent = "Paste one or more questions, then send them.";
+    chat.append(note);
+    return;
+  }
+  for (const item of chatItems) {
+    const question = document.createElement("p");
+    question.className = "bubble question";
+    question.textContent = item.question;
+    const answer = document.createElement("button");
+    answer.type = "button";
+    answer.className = "bubble answer";
+    answer.textContent = item.answer;
+    answer.title = "Copy answer";
+    answer.addEventListener("click", (event) => void copyText(item.answer, event));
+    chat.append(question, answer);
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function loadChat(jobId) {
+  if (!jobId) {
+    chatItems = [];
+    chatJobId = "";
+    renderChat();
+    return;
+  }
+  if (chatJobId === jobId) {
+    renderChat();
+    return;
+  }
+  chatJobId = jobId;
+  chatItems = [];
+  renderChat();
+  try {
+    const data = await api(session, `/api/bid/results/${jobId}/answer`);
+    if (chatJobId !== jobId) return;
+    chatItems = Array.isArray(data.answers) ? data.answers : [];
+    renderChat();
+  } catch {
+    if (chatJobId === jobId) renderChat();
   }
 }
 
@@ -189,6 +235,8 @@ function render() {
   const job = currentJob();
   const profile = currentProfile();
   const pending = job?.status === "pending";
+  const jobChanged = (job?.id || "") !== shownJobId;
+  if (jobChanged) shownJobId = job?.id || "";
   jobCount.textContent = `${dated.length === 0 ? 0 : jobIndex + 1}/${dated.length}`;
   jobLink.value = job?.link || "";
   prevButton.disabled = jobIndex <= 0;
@@ -230,7 +278,13 @@ function render() {
     (profile?.education || []).map((item) => [item.university, item.degree, item.major, item.startDate, item.endDate]),
     "No education yet.",
   );
-  renderSectionToggles();
+  renderTabs();
+  if (jobChanged) {
+    questionInput.value = "";
+    void loadChat(job?.id || "");
+  } else {
+    renderChat();
+  }
 
   const resumeReady = hasResume(job);
   const letterReady = hasCoverLetter(job);
@@ -238,15 +292,44 @@ function render() {
   resumeButton.disabled = !resumeReady || busy;
   coverButton.disabled = !letterReady || busy;
   answerButton.disabled = !job || busy;
-  statusInput.value = job?.status || "pending";
+  if (jobChanged || !pending) {
+    const nextStatus = job?.status || "pending";
+    const scheduledOption = statusInput.querySelector('option[value="scheduled_interview"]');
+    if (nextStatus === "scheduled_interview") {
+      if (!scheduledOption) {
+        const option = document.createElement("option");
+        option.value = "scheduled_interview";
+        option.textContent = "Scheduled interview";
+        statusInput.append(option);
+      }
+    } else if (scheduledOption) {
+      scheduledOption.remove();
+    }
+    statusInput.value = nextStatus;
+    reasonInput.value = job?.reason || "";
+  }
   statusInput.disabled = !pending || busy;
   reasonInput.hidden = statusInput.value !== "failed";
-  reasonInput.value = job?.reason || "";
   reasonInput.disabled = !pending || busy;
-  saveButton.disabled = !job || !pending || busy;
+  const chosenStatus = statusInput.value;
+  const canSave = chosenStatus === "success" || chosenStatus === "failed" || chosenStatus === "expired";
+  saveButton.disabled = !job || !pending || !canSave || busy;
 }
 
-async function download(path, fallback) {
+async function chooseSaveFile(suggestedName) {
+  if (!window.showSaveFilePicker) return null;
+  try {
+    return await window.showSaveFilePicker({
+      suggestedName,
+      types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+    });
+  } catch (error) {
+    if (error && error.name === "AbortError") return "cancelled";
+    return null;
+  }
+}
+
+async function download(path, fallback, handle) {
   const response = await fetch(`${session.server}${path}`, {
     headers: { Authorization: `Bearer ${session.token}` },
   });
@@ -264,6 +347,20 @@ async function download(path, fallback) {
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
   const quoted = /filename="([^"]+)"/i.exec(header)?.[1];
   const filename = encoded ? decodeURIComponent(encoded) : quoted || fallback;
+  if (handle) {
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return;
+  }
+  const picked = await chooseSaveFile(filename);
+  if (picked === "cancelled") return;
+  if (picked) {
+    const writable = await picked.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -350,6 +447,7 @@ goButton.addEventListener("click", () => {
 
 statusInput.addEventListener("change", () => {
   reasonInput.hidden = statusInput.value !== "failed";
+  render();
 });
 
 generateButton.addEventListener("click", async () => {
@@ -399,12 +497,14 @@ resumeButton.addEventListener("click", async () => {
   const job = currentJob();
   const profile = currentProfile();
   if (!job || busy) return;
+  const picked = await chooseSaveFile(`${profile?.name || "Resume"}-Resume.pdf`);
+  if (picked === "cancelled") return;
   busy = true;
   resumeButton.textContent = "Downloading…";
   setError(generateError, "");
   render();
   try {
-    await download(`/api/bid/results/${job.id}/resume/pdf`, `${profile?.name || "Resume"}-Resume.pdf`);
+    await download(`/api/bid/results/${job.id}/resume/pdf`, `${profile?.name || "Resume"}-Resume.pdf`, picked);
   } catch (error) {
     setError(generateError, error instanceof Error ? error.message : "Could not download this resume.");
   } finally {
@@ -418,12 +518,14 @@ coverButton.addEventListener("click", async () => {
   const job = currentJob();
   const profile = currentProfile();
   if (!job || busy) return;
+  const picked = await chooseSaveFile(`${profile?.name || "Cover"}-Cover-Letter.pdf`);
+  if (picked === "cancelled") return;
   busy = true;
   coverButton.textContent = "Downloading…";
   setError(generateError, "");
   render();
   try {
-    await download(`/api/bid/results/${job.id}/cover-letter`, `${profile?.name || "Cover"}-Cover-Letter.pdf`);
+    await download(`/api/bid/results/${job.id}/cover-letter`, `${profile?.name || "Cover"}-Cover-Letter.pdf`, picked);
   } catch (error) {
     setError(generateError, error instanceof Error ? error.message : "Could not download this cover letter.");
   } finally {
@@ -442,45 +544,49 @@ answerButton.addEventListener("click", async () => {
     return;
   }
   busy = true;
-  answerButton.textContent = "Generating…";
+  answerButton.textContent = "Sending…";
   setError(answerError, "");
   render();
   try {
     const data = await api(session, `/api/bid/results/${job.id}/answer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ text: question }),
     });
-    answerInput.value = data.answer || "";
+    const saved = Array.isArray(data.answers) ? data.answers : [];
+    chatItems = [...chatItems, ...saved];
+    chatJobId = job.id;
+    questionInput.value = "";
+    renderChat();
   } catch (error) {
     setError(answerError, error instanceof Error ? error.message : "Could not generate an answer.");
   } finally {
     busy = false;
-    answerButton.textContent = "Generate answer";
+    answerButton.textContent = "Send";
     render();
   }
 });
 
-copyAnswerButton.addEventListener("click", (event) => void copyText(answerInput.value, event));
-
-for (const key of Object.keys(sectionToggles)) {
-  sectionToggles[key].addEventListener("click", () => {
-    openSections[key] = !openSections[key];
-    renderSectionToggles();
+for (const [key, button] of Object.entries(tabButtons)) {
+  button.addEventListener("click", () => {
+    tab = key;
+    renderTabs();
   });
 }
 
-renderSectionToggles();
+renderTabs();
+renderChat();
 
 saveButton.addEventListener("click", async () => {
   const job = currentJob();
+  const status = statusInput.value;
   if (!job || job.status !== "pending" || busy) return;
+  if (status !== "success" && status !== "failed" && status !== "expired") return;
+  const reason = status === "failed" ? reasonInput.value.trim() : "";
   busy = true;
   saveButton.textContent = "Saving…";
   saveNote.textContent = "";
   render();
-  const status = statusInput.value;
-  const reason = status === "failed" ? reasonInput.value.trim() : "";
   try {
     const data = await api(session, `/api/bid/results/${job.id}`, {
       method: "POST",

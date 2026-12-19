@@ -1,8 +1,10 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies, headers } from "next/headers";
 import type { PortalRole } from "./portals";
+import { LEGACY_SESSION_COOKIE, sessionCookieName } from "./session-cookies";
 
-const COOKIE_NAME = "apollo_session";
+const SESSION_TTL = "7d";
+const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 export type SessionUser = {
   id: string;
@@ -19,42 +21,18 @@ function getSecret() {
   return new TextEncoder().encode(secret);
 }
 
-export async function createSession(user: SessionUser) {
-  const token = await new SignJWT(user)
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(getSecret());
-
-  const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, token, {
+function cookieOptions() {
+  return {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
-  return token;
+    maxAge: SESSION_MAX_AGE,
+  };
 }
 
-async function readSessionToken() {
-  const cookieStore = await cookies();
-  const fromCookie = cookieStore.get(COOKIE_NAME)?.value;
-  if (fromCookie) return fromCookie;
-  const headerStore = await headers();
-  const header = headerStore.get("authorization") ?? "";
-  return /^Bearer\s+(\S+)/i.exec(header)?.[1] ?? "";
-}
-
-export async function clearSession() {
-  const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
-}
-
-export async function getSession(): Promise<SessionUser | null> {
-  const token = await readSessionToken();
+async function readSession(token: string): Promise<SessionUser | null> {
   if (!token) return null;
-
   try {
     const { payload } = await jwtVerify(token, getSecret());
     const { id, email, name, role } = payload as SessionUser;
@@ -63,4 +41,58 @@ export async function getSession(): Promise<SessionUser | null> {
   } catch {
     return null;
   }
+}
+
+async function clearLegacyCookie(role: PortalRole) {
+  const cookieStore = await cookies();
+  const legacy = cookieStore.get(LEGACY_SESSION_COOKIE)?.value ?? "";
+  const session = await readSession(legacy);
+  if (session?.role === role) {
+    cookieStore.delete(LEGACY_SESSION_COOKIE);
+  }
+}
+
+export async function createSession(
+  user: SessionUser,
+  options?: { persistCookie?: boolean },
+) {
+  const token = await new SignJWT(user)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(SESSION_TTL)
+    .sign(getSecret());
+
+  if (options?.persistCookie === false) {
+    return token;
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(sessionCookieName(user.role), token, cookieOptions());
+  await clearLegacyCookie(user.role);
+  return token;
+}
+
+async function readBearerToken() {
+  const headerStore = await headers();
+  const header = headerStore.get("authorization") ?? "";
+  return /^Bearer\s+(\S+)/i.exec(header)?.[1] ?? "";
+}
+
+async function readCookieToken(role: PortalRole) {
+  const cookieStore = await cookies();
+  const named = cookieStore.get(sessionCookieName(role))?.value;
+  if (named) return named;
+  return cookieStore.get(LEGACY_SESSION_COOKIE)?.value ?? "";
+}
+
+export async function clearSession(role: PortalRole) {
+  const cookieStore = await cookies();
+  cookieStore.delete(sessionCookieName(role));
+  await clearLegacyCookie(role);
+}
+
+export async function getSession(role: PortalRole): Promise<SessionUser | null> {
+  const bearer = await readBearerToken();
+  if (bearer) return readSession(bearer);
+  return readSession(await readCookieToken(role));
 }

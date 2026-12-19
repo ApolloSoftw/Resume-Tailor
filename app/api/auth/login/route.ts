@@ -37,12 +37,15 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    const token = await createSession({
-      id: account.id,
-      email: account.email,
-      name: account.name || account.email,
-      role,
-    });
+    const token = await createSession(
+      {
+        id: account.id,
+        email: account.email,
+        name: account.name || account.email,
+        role,
+      },
+      { persistCookie: request.headers.get("x-apollo-client") !== "extension" },
+    );
     await recordActivity({
       actorId: account.id,
       actorName: account.name || account.email,
@@ -64,12 +67,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const token = await createSession({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-  });
+  const token = await createSession(
+    {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    },
+    { persistCookie: request.headers.get("x-apollo-client") !== "extension" },
+  );
   await recordActivity({
     actorId: user.id,
     actorName: user.name,

@@ -332,7 +332,11 @@ export function JobCheckPage({ userName }: { userName: string }) {
   }
 
   async function onSignOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "JOB_GATHER" }),
+    });
     window.location.href = PORTALS.jobgather.loginPath;
   }
 

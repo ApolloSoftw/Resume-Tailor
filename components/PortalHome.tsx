@@ -13,7 +13,7 @@ export function PortalHome({
 
   async function logout() {
     "use server";
-    await clearSession();
+    await clearSession(portal.role);
     redirect(portal.loginPath);
   }
 

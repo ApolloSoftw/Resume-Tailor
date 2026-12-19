@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 export async function requirePortal(
   role: PortalRole,
 ): Promise<SessionUser | NextResponse> {
-  const session = await getSession();
+  const session = await getSession(role);
   if (!session || session.role !== role) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }

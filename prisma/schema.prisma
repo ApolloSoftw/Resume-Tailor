@@ -210,9 +210,22 @@ model JobProfile {
   cost          Float        @default(0)
   jobUrl        JobUrl       @relation(fields: [jobId], references: [id], onDelete: Cascade)
   profile       Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  answers       BidAnswer[]
 
   @@unique([jobId, profileId])
   @@map("job_profile")
+}
+
+model BidAnswer {
+  id           String     @id @default(cuid())
+  jobProfileId String     @map("job_profile_id")
+  question     String
+  answer       String
+  createdAt    DateTime   @default(now()) @map("created_at")
+  jobProfile   JobProfile @relation(fields: [jobProfileId], references: [id], onDelete: Cascade)
+
+  @@index([jobProfileId])
+  @@map("bid_answers")
 }
 
 model JobSheetSync {
