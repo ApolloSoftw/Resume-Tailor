@@ -57,6 +57,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     jobLink: platformJobLink(bid.jobUrl),
     status: normalizeBidStatus(bid.bidStatus),
     resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
+    coverLetterLink: bid.coverLetterJson.trim() ? `/api/admin/bids/${bid.id}/cover-letter` : "",
     resumePdfLink: bid.resumePdfLink,
     cost: bid.cost,
   }));

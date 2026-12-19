@@ -13,7 +13,7 @@ const personal = document.querySelector("#personal");
 const work = document.querySelector("#work");
 const education = document.querySelector("#education");
 const generateButton = document.querySelector("#generate");
-const resumeButton = document.querySelector("#resume");
+const resumeButton = document.querySelector("#resume-file");
 const coverButton = document.querySelector("#cover");
 const generateError = document.querySelector("#generate-error");
 const questionInput = document.querySelector("#question");
@@ -26,11 +26,11 @@ const tabButtons = {
   questions: document.querySelector("#tab-questions"),
 };
 const panels = {
-  personal: document.querySelector("#panel-personal"),
-  work: document.querySelector("#panel-work"),
+  personal: document.querySelector("#resume"),
+  work: document.querySelector("#history"),
   education: document.querySelector("#panel-education"),
   resume: document.querySelector("#panel-resume"),
-  questions: document.querySelector("#panel-questions"),
+  questions: document.querySelector("#questions"),
   result: document.querySelector("#panel-result"),
 };
 const statusInput = document.querySelector("#status");
@@ -38,6 +38,21 @@ const reasonInput = document.querySelector("#reason");
 const saveButton = document.querySelector("#save");
 const saveNote = document.querySelector("#save-note");
 const copiedNote = document.querySelector("#copied");
+const sectionToggles = {
+  work: document.querySelector("#toggle-work"),
+  education: document.querySelector("#toggle-education"),
+};
+const sectionBodies = {
+  work,
+  education,
+};
+const sectionLabels = {
+  work: "work history",
+  education: "education",
+};
+const openSections = { work: true, education: true };
+const eyeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></svg>`;
+const eyeOffIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21" /><path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" /><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" /><path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" /></svg>`;
 let session = { server: DEFAULT_SERVER, token: "" };
 let profiles = [];
 let jobs = [];
@@ -167,11 +182,17 @@ function renderHistory(target, headings, rows, empty) {
   target.append(list);
 }
 
+function sectionFromHash() {
+  const value = location.hash.replace(/^#/, "");
+  return value === "history" || value === "questions" ? value : "resume";
+}
+
 function renderTabs() {
-  for (const [key, button] of Object.entries(tabButtons)) {
+  for (const [key, link] of Object.entries(tabButtons)) {
     const active = tab === key;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", active ? "true" : "false");
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
   show(panels.personal, tab === "resume");
   show(panels.resume, tab === "resume");
@@ -179,6 +200,18 @@ function renderTabs() {
   show(panels.work, tab === "history");
   show(panels.education, tab === "history");
   show(panels.questions, tab === "questions");
+  renderSectionToggles();
+}
+
+function renderSectionToggles() {
+  for (const key of Object.keys(openSections)) {
+    const open = openSections[key];
+    const button = sectionToggles[key];
+    button.innerHTML = open ? eyeOffIcon : eyeIcon;
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${sectionLabels[key]}`);
+    show(sectionBodies[key], open);
+  }
 }
 
 function renderChat() {
@@ -311,9 +344,7 @@ function render() {
   statusInput.disabled = !pending || busy;
   reasonInput.hidden = statusInput.value !== "failed";
   reasonInput.disabled = !pending || busy;
-  const chosenStatus = statusInput.value;
-  const canSave = chosenStatus === "success" || chosenStatus === "failed" || chosenStatus === "expired";
-  saveButton.disabled = !job || !pending || !canSave || busy;
+  saveButton.disabled = !job || !pending || busy;
 }
 
 async function chooseSaveFile(suggestedName) {
@@ -567,10 +598,16 @@ answerButton.addEventListener("click", async () => {
   }
 });
 
-for (const [key, button] of Object.entries(tabButtons)) {
-  button.addEventListener("click", () => {
-    tab = key;
-    renderTabs();
+window.addEventListener("hashchange", () => {
+  tab = sectionFromHash();
+  renderTabs();
+});
+tab = sectionFromHash();
+
+for (const key of Object.keys(sectionToggles)) {
+  sectionToggles[key].addEventListener("click", () => {
+    openSections[key] = !openSections[key];
+    renderSectionToggles();
   });
 }
 
@@ -581,7 +618,7 @@ saveButton.addEventListener("click", async () => {
   const job = currentJob();
   const status = statusInput.value;
   if (!job || job.status !== "pending" || busy) return;
-  if (status !== "success" && status !== "failed" && status !== "expired") return;
+  if (status !== "pending" && status !== "success" && status !== "failed" && status !== "expired") return;
   const reason = status === "failed" ? reasonInput.value.trim() : "";
   busy = true;
   saveButton.textContent = "Saving…";

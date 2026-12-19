@@ -18,7 +18,11 @@ export function resumePlainText(raw: string) {
     lines.push("", "Summary", plain(resume.summary));
   }
   if (resume.technicalSkills.length) {
-    lines.push("", "Technical skills", resume.technicalSkills.map(plain).filter(Boolean).join(", "));
+    lines.push("", "Technical skills");
+    for (const skill of resume.technicalSkills) {
+      const text = plain(skill);
+      if (text) lines.push(text);
+    }
   }
   if (resume.experience.length) {
     lines.push("", "Experience");

@@ -60,21 +60,22 @@ main {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  border-bottom: 1px solid #e6dfd4;
 }
 
 .tab {
-  border: 1px solid #e3dcd2;
-  background: #fff;
-  border-radius: 8px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   padding: 8px 10px;
-  cursor: pointer;
+  color: #6d7b8a;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .tab.active {
-  background: #e87722;
-  border-color: #e87722;
-  color: #fff;
+  border-bottom-color: #e87722;
+  color: #1c2740;
 }
 
 .chat {
