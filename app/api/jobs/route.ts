@@ -9,6 +9,7 @@ import {
   platformFromUrl,
   platformJobKey,
 } from "@/lib/job-check";
+import { jobAddBlockedMessage, missingJobAddFields, missingJobField } from "@/lib/job-gather-fields";
 import { findDuplicateJob } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -74,6 +75,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That tech stack was not found." }, { status: 400 });
   }
 
+  const companyName = missingJobField(body.company) ? "" : body.company?.trim().slice(0, 200) || "";
+  const roleName = (body.role?.trim() || body.title?.trim() || "").slice(0, 200);
+  const savedRole = missingJobField(roleName) ? "" : roleName;
+
   const saved = await enqueueJobAdd(async () => {
     const alreadySaved = await findDuplicateJob({
       companyApplicationLink: savedOriginal,
@@ -81,9 +86,13 @@ export async function POST(request: Request) {
       platformKey: fromPlatform ? platformLink : "",
     });
 
-    const companyName = body.company?.trim().slice(0, 200) || "";
-    const roleName = (body.role?.trim() || body.title?.trim() || "").slice(0, 200);
-    const savedRole = roleName === "Untitled job" ? "" : roleName;
+    const missing = missingJobAddFields({
+      company: alreadySaved?.company.trim() || companyName,
+      role: alreadySaved?.role.trim() || savedRole,
+      applicationLink: alreadySaved?.companyApplicationLink.trim() || savedOriginal,
+    });
+    if (missing.length > 0) return { blocked: jobAddBlockedMessage(missing) };
+
     let jobUrl = alreadySaved;
     if (jobUrl) {
       const filled: { company?: string; role?: string; companyApplicationLink?: string; stack?: string } = {};
@@ -126,6 +135,9 @@ export async function POST(request: Request) {
     return { jobUrl, sheet };
   });
 
+  if ("blocked" in saved) {
+    return NextResponse.json({ error: saved.blocked }, { status: 400 });
+  }
   if (!saved.sheet) {
     return NextResponse.json({ error: "That job was not found." }, { status: 404 });
   }

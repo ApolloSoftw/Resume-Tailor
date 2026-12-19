@@ -200,6 +200,48 @@ dd a {
   color: #171717;
 }
 
+.notice {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(23, 23, 23, 0.4);
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice-card {
+  width: 100%;
+  max-width: 320px;
+  border-radius: 16px;
+  background: #fff;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+
+.notice-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.notice-card p {
+  margin: 8px 0 0;
+  color: #525252;
+}
+
+.notice-card button {
+  display: block;
+  margin: 16px 0 0 auto;
+  background: #171717;
+  color: #fff;
+  border-color: #171717;
+}
+
 .pill {
   display: inline-block;
   max-width: 100%;

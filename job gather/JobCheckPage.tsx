@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState, type ReactNode } from "react";
+import { employerApplicationLink, jobAddBlockedMessage, missingJobAddFields } from "@/lib/job-gather-fields";
 import { PORTALS } from "@/lib/portals";
 
 type JobCheckResult = {
@@ -138,6 +139,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
   const [manualError, setManualError] = useState("");
   const [manualCompany, setManualCompany] = useState<string | null>(null);
   const [manualRole, setManualRole] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [openingSheet, setOpeningSheet] = useState(false);
   const [sheetOpenError, setSheetOpenError] = useState("");
@@ -156,6 +158,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
     setManualError("");
     setManualCompany(null);
     setManualRole(null);
+    setNotice("");
     setChecking(true);
     setResult(null);
 
@@ -226,7 +229,18 @@ export function JobCheckPage({ userName }: { userName: string }) {
 
   async function onAdd() {
     if (!result) return;
+    const missing = missingJobAddFields({
+      company: result.company,
+      role: result.role,
+      title: result.title,
+      applicationLink: result.originalUrl,
+    });
+    if (missing.length > 0) {
+      setNotice(jobAddBlockedMessage(missing));
+      return;
+    }
     setError("");
+    setNotice("");
     setAdding(true);
     try {
       const response = await fetch("/api/jobs", {
@@ -242,7 +256,9 @@ export function JobCheckPage({ userName }: { userName: string }) {
         jobUrl?: { id: string };
       };
       if (!response.ok) {
-        setError(data.error || "Could not add this job.");
+        const message = data.error || "Could not add this job.";
+        if (response.status === 400 && /not added|not obtained/i.test(message)) setNotice(message);
+        else setError(message);
         return;
       }
       setAdded(true);
@@ -402,6 +418,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
                   setNeedsRetry(false);
                   setManualUrl("");
                   setManualError("");
+                  setNotice("");
                   setResult(null);
                   setError("");
                 }}
@@ -421,6 +438,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
                     setNeedsRetry(false);
                     setManualUrl("");
                     setManualError("");
+                    setNotice("");
                     setError("");
                   }}
                 >
@@ -501,19 +519,19 @@ export function JobCheckPage({ userName }: { userName: string }) {
               )}
             </ResultRow>
             <ResultRow icon={<LinkIcon />} label="Company application link">
-              {result?.originalUrl ? (
+              {employerApplicationLink(result?.originalUrl) ? (
                 <a
                   className="break-all text-sm text-[#1c2740] underline"
-                  href={result.originalUrl}
+                  href={result?.originalUrl}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {result.originalUrl}
+                  {result?.originalUrl}
                 </a>
               ) : result ? null : (
                 <EmptyValue />
               )}
-              {result && (result.reviewRequired || !result.originalUrl || manualUrl) ? (
+              {result && (result.reviewRequired || !employerApplicationLink(result.originalUrl) || manualUrl) ? (
                 <div className="mt-3 rounded-lg border border-[#e3dcd2] bg-[#f6f1e8] p-3">
                   <p className="text-sm text-[#3f4a55]">
                     {result.reviewReason || "Choose or paste the employer application link."}
@@ -591,6 +609,35 @@ export function JobCheckPage({ userName }: { userName: string }) {
           </dl>
         </form>
       </section>
+      {notice ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
+          onClick={() => setNotice("")}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="job-not-added-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="job-not-added-title" className="text-xl font-semibold">
+              Job not added
+            </h2>
+            <p className="mt-2 text-sm text-[#3f4a55]">{notice}</p>
+            <div className="mt-6 flex justify-end">
+              <button
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white"
+                type="button"
+                autoFocus
+                onClick={() => setNotice("")}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
