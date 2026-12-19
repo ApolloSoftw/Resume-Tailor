@@ -1,5 +1,6 @@
 "use client";
 
+import { bidStatusLabel } from "@/lib/bid-status";
 import { PORTALS } from "@/lib/portals";
 import { chooseSaveFile, saveResponseFile } from "@/lib/save-download";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -166,6 +167,7 @@ export function BidApplication({
   const hasCoverLetter = coverLetterLink !== "" && coverLetterLink.toLowerCase() !== "none";
   const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && (!hasResume || !hasCoverLetter);
   const canSaveResult = Boolean(currentJob) && currentJob.status === "pending";
+  const statusLocked = Boolean(currentJob) && currentJob.status !== "pending";
   const currentNumber = datedJobs.length === 0 ? 0 : safeIndex + 1;
   const matched = profiles.find((item) => item.id === currentJob?.profileId) ?? profiles[0];
   const person = matched ?? {
@@ -876,31 +878,40 @@ export function BidApplication({
             </Icon>
             Bid result
           </h2>
-          <select
-            value={status}
-            disabled={!currentJob || currentJob.status !== "pending"}
-            aria-label="Status"
-            className="h-9 w-52 shrink-0 rounded-lg border border-[#e3dcd2] bg-white px-2 text-sm outline-none disabled:opacity-60"
-            onChange={(event) => setStatus(event.target.value as BidStatus)}
-          >
-            <option value="pending">Pending</option>
-            <option value="success">Success</option>
-            <option value="failed">Failed</option>
-            <option value="expired">Expired</option>
-            {status === "scheduled_interview" ? (
-              <option value="scheduled_interview">Scheduled interview</option>
-            ) : null}
-          </select>
-          {status === "failed" ? (
-            <input
-              type="text"
-              value={reason}
-              disabled={!currentJob || currentJob.status !== "pending"}
-              aria-label="Reason"
-              placeholder="Reason"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-[#e3dcd2] px-3 text-sm outline-none"
-              onChange={(event) => setReason(event.target.value)}
-            />
+          {statusLocked ? (
+            <p className="text-sm font-semibold text-[#1c2740]" aria-label="Status">
+              {bidStatusLabel(currentJob.status)}
+            </p>
+          ) : (
+            <select
+              value={status}
+              disabled={!currentJob}
+              aria-label="Status"
+              className="h-9 w-52 shrink-0 rounded-lg border border-[#e3dcd2] bg-white px-2 text-sm text-[#1c2740] outline-none"
+              onChange={(event) => setStatus(event.target.value as BidStatus)}
+            >
+              <option value="pending">Pending</option>
+              <option value="success">Success</option>
+              <option value="failed">Failed</option>
+              <option value="expired">Expired</option>
+            </select>
+          )}
+          {(statusLocked ? currentJob?.status : status) === "failed" ? (
+            statusLocked ? (
+              <p className="min-w-0 flex-1 text-sm text-[#1c2740]" aria-label="Reason">
+                {currentJob?.reason || "—"}
+              </p>
+            ) : (
+              <input
+                type="text"
+                value={reason}
+                disabled={!currentJob}
+                aria-label="Reason"
+                placeholder="Reason"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-[#e3dcd2] px-3 text-sm outline-none"
+                onChange={(event) => setReason(event.target.value)}
+              />
+            )
           ) : null}
           <button
             type="button"
