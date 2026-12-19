@@ -8,7 +8,7 @@ export default async function AdminWorkspaceLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
+  const session = await getSession(PORTALS.admin.role);
   if (!session || session.role !== PORTALS.admin.role) {
     redirect(PORTALS.admin.loginPath);
   }

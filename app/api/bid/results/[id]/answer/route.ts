@@ -1,4 +1,5 @@
 import { generateBidAnswer } from "@/lib/bid-answer";
+import { splitBidQuestions } from "@/lib/bid-questions";
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -7,19 +8,9 @@ import { resumeJobLink } from "@/lib/resume-job-link";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 180;
 
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requirePortal("BID");
-  if (auth instanceof NextResponse) return auth;
-
-  const { id } = await context.params;
-  const body = (await request.json().catch(() => ({}))) as { question?: string };
-  const question = body.question?.trim().slice(0, 2000) ?? "";
-  if (!question) {
-    return NextResponse.json({ error: "Enter a question." }, { status: 400 });
-  }
-
+async function heldBid(id: string, accountId: string) {
   const bid = await prisma.jobProfile.findUnique({
     where: { id },
     include: {
@@ -29,7 +20,42 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       },
     },
   });
-  if (!bid || !profileHeldByAccount(bid.profile, auth.id)) {
+  if (!bid || !profileHeldByAccount(bid.profile, accountId)) return null;
+  return bid;
+}
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requirePortal("BID");
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await context.params;
+  const bid = await heldBid(id, auth.id);
+  if (!bid) return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
+
+  const answers = await prisma.bidAnswer.findMany({
+    where: { jobProfileId: id },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, question: true, answer: true },
+  });
+  return NextResponse.json({ answers });
+}
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requirePortal("BID");
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await context.params;
+  const body = (await request.json().catch(() => ({}))) as { question?: string; text?: string; questions?: unknown };
+  const listed = Array.isArray(body.questions)
+    ? body.questions.filter((item): item is string => typeof item === "string").flatMap((item) => splitBidQuestions(item))
+    : [];
+  const questions = (listed.length > 0 ? listed : splitBidQuestions(body.text || body.question || "")).slice(0, 20);
+  if (questions.length === 0) {
+    return NextResponse.json({ error: "Enter a question." }, { status: 400 });
+  }
+
+  const bid = await heldBid(id, auth.id);
+  if (!bid) {
     return NextResponse.json({ error: "That bid was not found." }, { status: 404 });
   }
 
@@ -44,21 +70,37 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     companyApplicationLink: bid.jobUrl.companyApplicationLink,
   });
   const posting = await jobPostingText(url);
-  const generated = await generateBidAnswer({
-    question,
-    resume,
-    company: bid.jobUrl.company,
-    role: bid.jobUrl.role,
-    posting,
-  });
-  if ("error" in generated) {
-    return NextResponse.json({ error: generated.error }, { status: 502 });
+  const saved: Array<{ id: string; question: string; answer: string }> = [];
+  let addedCost = 0;
+
+  for (const question of questions) {
+    const generated = await generateBidAnswer({
+      question,
+      resume,
+      company: bid.jobUrl.company,
+      role: bid.jobUrl.role,
+      posting,
+    });
+    if ("error" in generated) {
+      if (saved.length === 0) return NextResponse.json({ error: generated.error }, { status: 502 });
+      break;
+    }
+    const row = await prisma.bidAnswer.create({
+      data: { jobProfileId: id, question, answer: generated.answer },
+      select: { id: true, question: true, answer: true },
+    });
+    saved.push(row);
+    addedCost += generated.cost;
   }
 
   const updated = await prisma.jobProfile.update({
     where: { id },
-    data: { cost: { increment: generated.cost } },
+    data: { cost: { increment: addedCost } },
     select: { cost: true },
   });
-  return NextResponse.json({ answer: generated.answer, cost: updated.cost });
+  return NextResponse.json({
+    answers: saved,
+    answer: saved[saved.length - 1]?.answer ?? "",
+    cost: updated.cost,
+  });
 }

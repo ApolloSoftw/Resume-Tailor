@@ -1,11 +1,16 @@
 import { jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
-import { portalFromPathname } from "@/lib/portals";
-
-const COOKIE_NAME = "apollo_session";
+import { portalFromPathname, type PortalRole } from "@/lib/portals";
+import { LEGACY_SESSION_COOKIE, sessionCookieName } from "@/lib/session-cookies";
 
 function secret() {
   return new TextEncoder().encode(process.env.AUTH_SECRET || "apollo-resume-dev-secret-change-in-production");
+}
+
+function sessionToken(request: NextRequest, role: PortalRole) {
+  const named = request.cookies.get(sessionCookieName(role))?.value;
+  if (named) return named;
+  return request.cookies.get(LEGACY_SESSION_COOKIE)?.value;
 }
 
 export async function middleware(request: NextRequest) {
@@ -14,7 +19,7 @@ export async function middleware(request: NextRequest) {
   if (!portal) return NextResponse.next();
 
   const isLogin = pathname === portal.loginPath;
-  const token = request.cookies.get(COOKIE_NAME)?.value;
+  const token = sessionToken(request, portal.role);
 
   let role: string | null = null;
   if (token) {

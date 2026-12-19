@@ -613,6 +613,8 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const [schedulingId, setSchedulingId] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [preview, setPreview] = useState<{ title: string; text: string } | null>(null);
+  const [previewingId, setPreviewingId] = useState("");
   const [date, setDate] = useState(todayKey);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
@@ -631,6 +633,26 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * PAGE_SIZE;
+
+  async function previewResume(item: BidHistoryItem) {
+    if (!hasResume(item.resumeLink) || previewingId) return;
+    setPreviewingId(item.id);
+    setDownloadError("");
+    try {
+      const response = await fetch(`/api/admin/bids/${item.id}/resume/preview`);
+      const data = (await response.json()) as { error?: string; text?: string; company?: string; role?: string };
+      if (!response.ok || !data.text) {
+        setDownloadError(data.error || "Could not preview this resume.");
+        return;
+      }
+      const title = [data.role || item.role, data.company || item.company].filter(Boolean).join(" at ") || "Tailored resume";
+      setPreview({ title, text: data.text });
+    } catch {
+      setDownloadError("Could not preview this resume.");
+    } finally {
+      setPreviewingId("");
+    }
+  }
 
   async function scheduleInterview(item: BidHistoryItem) {
     if (item.status === "scheduled_interview" && item.resumePdfLink.trim().startsWith("http")) return;
@@ -738,13 +760,14 @@ function History({ items }: { items: BidHistoryItem[] }) {
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Cost</th>
+              <th className="px-4 py-3 font-medium">Resume</th>
               <th className="px-4 py-3 font-medium">Interview</th>
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={6}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
                   {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
@@ -777,6 +800,19 @@ function History({ items }: { items: BidHistoryItem[] }) {
                     <td className="px-4 py-3">{item.role || "—"}</td>
                     <td className="px-4 py-3">{statusLabel(item.status)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
+                    <td className="px-4 py-3">
+                      <HoverTip tip={ready ? (previewingId === item.id ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
+                        <button
+                          className={iconButtonClass}
+                          type="button"
+                          disabled={!ready || Boolean(previewingId)}
+                          aria-label="Preview resume"
+                          onClick={() => void previewResume(item)}
+                        >
+                          <PreviewIcon />
+                        </button>
+                      </HoverTip>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <HoverTip
@@ -825,6 +861,36 @@ function History({ items }: { items: BidHistoryItem[] }) {
         </table>
       </div>
       {downloadError ? <p className="mt-3 text-sm text-red-700">{downloadError}</p> : null}
+      {preview ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c2740]/40 p-4"
+          onClick={() => setPreview(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resume-preview-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="resume-preview-title" className="text-xl font-semibold">
+              {preview.title}
+            </h2>
+            <pre className="mt-4 overflow-auto whitespace-pre-wrap rounded-lg bg-[#f6f1e8] p-4 text-sm text-[#1c2740]">
+              {preview.text}
+            </pre>
+            <div className="mt-4 flex justify-end">
+              <button
+                className="rounded-lg bg-[#e87722] px-4 py-2 text-sm font-medium text-white"
+                type="button"
+                onClick={() => setPreview(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-col gap-3 text-sm text-[#3f4a55] sm:flex-row sm:items-center sm:justify-between">
         <p>
           {filtered.length === 0
@@ -923,6 +989,15 @@ function LinkIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PreviewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
 }

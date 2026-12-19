@@ -4,7 +4,7 @@ import { PORTALS } from "@/lib/portals";
 import { redirect } from "next/navigation";
 
 export default async function Page() {
-  const session = await getSession();
+  const session = await getSession(PORTALS.jobgather.role);
   if (session?.role === PORTALS.jobgather.role) {
     redirect(PORTALS.jobgather.homePath);
   }
