@@ -2,6 +2,15 @@ export const BID_STATUSES = ["pending", "success", "failed", "expired", "schedul
 
 export type BidStatus = (typeof BID_STATUSES)[number];
 
+export function bidStatusLabel(status: string) {
+  if (status === "scheduled_interview") return "Scheduled interview";
+  if (status === "success") return "Success";
+  if (status === "failed") return "Failed";
+  if (status === "expired") return "Expired";
+  if (status === "pending") return "Pending";
+  return "Pending";
+}
+
 export function normalizeBidStatus(value: string): BidStatus {
   if (value === "success" || value === "done") return "success";
   if (value === "scheduled_interview" || value === "interview") return "scheduled_interview";

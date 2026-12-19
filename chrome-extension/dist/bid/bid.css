@@ -226,6 +226,13 @@ button:disabled {
   cursor: default;
 }
 
+.status-label {
+  margin: 0;
+  color: #1c2740;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .icon-btn,
 .go-btn {
   display: inline-flex;

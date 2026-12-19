@@ -34,6 +34,7 @@ const panels = {
   result: document.querySelector("#panel-result"),
 };
 const statusInput = document.querySelector("#status");
+const statusLabel = document.querySelector("#status-label");
 const reasonInput = document.querySelector("#reason");
 const saveButton = document.querySelector("#save");
 const saveNote = document.querySelector("#save-note");
@@ -180,6 +181,14 @@ function renderHistory(target, headings, rows, empty) {
     list.append(item);
   }
   target.append(list);
+}
+
+function bidStatusLabel(status) {
+  if (status === "scheduled_interview") return "Scheduled interview";
+  if (status === "success") return "Success";
+  if (status === "failed") return "Failed";
+  if (status === "expired") return "Expired";
+  return "Pending";
 }
 
 function sectionFromHash() {
@@ -341,9 +350,15 @@ function render() {
     statusInput.value = nextStatus;
     reasonInput.value = job?.reason || "";
   }
+  const lockedStatus = Boolean(job) && !pending;
+  statusInput.hidden = lockedStatus;
   statusInput.disabled = !pending || busy;
-  reasonInput.hidden = statusInput.value !== "failed";
+  statusLabel.hidden = !lockedStatus;
+  statusLabel.textContent = lockedStatus ? bidStatusLabel(job.status) : "";
+  reasonInput.hidden = (lockedStatus ? job.status : statusInput.value) !== "failed";
   reasonInput.disabled = !pending || busy;
+  if (lockedStatus) reasonInput.readOnly = true;
+  else reasonInput.readOnly = false;
   saveButton.disabled = !job || !pending || busy;
 }
 
