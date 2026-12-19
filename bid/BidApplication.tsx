@@ -65,11 +65,58 @@ function linkedinLabel(url: string) {
   return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
 }
 
+const BID_SECTIONS = [
+  ["resume", "Resume"],
+  ["history", "Work history & education"],
+  ["questions", "Questions and answers"],
+] as const;
+
+type BidSection = (typeof BID_SECTIONS)[number][0];
+
+function bidSectionFromHash(hash: string): BidSection {
+  const value = hash.startsWith("#") ? hash.slice(1) : hash;
+  return BID_SECTIONS.some(([id]) => id === value) ? (value as BidSection) : "resume";
+}
+
 function Icon({ children }: { children: ReactNode }) {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       {children}
     </svg>
+  );
+}
+
+function SectionToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-[#e3dcd2] bg-white text-[#1c2740]"
+      aria-expanded={open}
+      aria-label={open ? `Hide ${label}` : `Show ${label}`}
+      onClick={onClick}
+    >
+      {open ? <EyeOffIcon /> : <EyeIcon />}
+    </button>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <Icon>
+      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </Icon>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <Icon>
+      <path d="M3 3 21 21" />
+      <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5" />
+      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3.2 4.2" />
+      <path d="M6.1 6.1C3.5 7.8 2 12 2 12s4 7 10 7a10.6 10.6 0 0 0 4.1-.8" />
+    </Icon>
   );
 }
 
@@ -91,6 +138,7 @@ export function BidApplication({
   const [question, setQuestion] = useState("");
   const [chat, setChat] = useState<Array<{ id: string; question: string; answer: string }>>([]);
   const [tab, setTab] = useState<"resume" | "history" | "questions">("resume");
+  const [openSections, setOpenSections] = useState({ work: true, education: true });
   const [menuOpen, setMenuOpen] = useState(false);
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const [status, setStatus] = useState<BidStatus>("pending");
@@ -117,10 +165,7 @@ export function BidApplication({
   const hasResume = resumeLink !== "" && resumeLink.toLowerCase() !== "none";
   const hasCoverLetter = coverLetterLink !== "" && coverLetterLink.toLowerCase() !== "none";
   const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && (!hasResume || !hasCoverLetter);
-  const canSaveResult =
-    Boolean(currentJob) &&
-    currentJob.status === "pending" &&
-    (status === "success" || status === "failed" || status === "expired");
+  const canSaveResult = Boolean(currentJob) && currentJob.status === "pending";
   const currentNumber = datedJobs.length === 0 ? 0 : safeIndex + 1;
   const matched = profiles.find((item) => item.id === currentJob?.profileId) ?? profiles[0];
   const person = matched ?? {
@@ -163,6 +208,15 @@ export function BidApplication({
       cancelled = true;
     };
   }, [currentJob?.id]);
+
+  useEffect(() => {
+    function syncSection() {
+      setTab(bidSectionFromHash(window.location.hash));
+    }
+    syncSection();
+    window.addEventListener("hashchange", syncSection);
+    return () => window.removeEventListener("hashchange", syncSection);
+  }, []);
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: "end" });
@@ -523,30 +577,23 @@ export function BidApplication({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bid sections">
-          {(
-            [
-              ["resume", "Resume"],
-              ["history", "Work history & education"],
-              ["questions", "Questions and answers"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
+        <nav className="flex flex-wrap gap-1 border-b border-[#e6dfd4]" aria-label="Bid sections">
+          {BID_SECTIONS.map(([id, label]) => (
+            <a
               key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                tab === id ? "bg-[#e87722] text-white" : "border border-[#e3dcd2] bg-white text-[#1c2740]"
+              href={`#${id}`}
+              aria-current={tab === id ? "page" : undefined}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline ${
+                tab === id ? "border-[#e87722] text-[#1c2740]" : "border-transparent text-[#6d7b8a]"
               }`}
-              onClick={() => setTab(id)}
             >
               {label}
-            </button>
+            </a>
           ))}
-        </div>
+        </nav>
 
         {tab === "resume" ? (
+        <div id="resume" className="flex flex-col gap-4">
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -571,10 +618,11 @@ export function BidApplication({
             ))}
           </div>
         </section>
+        </div>
         ) : null}
 
         {tab === "history" ? (
-        <>
+        <div id="history" className="flex flex-col gap-4">
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -584,8 +632,13 @@ export function BidApplication({
               </Icon>
               Work history
             </h2>
+            <SectionToggle
+              open={openSections.work}
+              label="work history"
+              onClick={() => setOpenSections((current) => ({ ...current, work: !current.work }))}
+            />
           </div>
-          <div className="mt-4 overflow-x-auto">
+          {openSections.work ? <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -633,7 +686,7 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div>
+          </div> : null}
         </section>
 
         <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
@@ -645,8 +698,13 @@ export function BidApplication({
               </Icon>
               Education
             </h2>
+            <SectionToggle
+              open={openSections.education}
+              label="education"
+              onClick={() => setOpenSections((current) => ({ ...current, education: !current.education }))}
+            />
           </div>
-          <div className="mt-4 overflow-x-auto">
+          {openSections.education ? <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-[#f3f0ea]">
                 <tr>
@@ -694,9 +752,9 @@ export function BidApplication({
                 )}
               </tbody>
             </table>
-          </div>
+          </div> : null}
         </section>
-        </>
+        </div>
         ) : null}
 
         {tab === "resume" ? (
@@ -751,7 +809,7 @@ export function BidApplication({
         ) : null}
 
         {tab === "questions" ? (
-        <section className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
+        <section id="questions" className="rounded-xl border border-[#e6dfd4] bg-white px-5 py-4">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <Icon>
               <path d="M6 16.5 4 20l4.2-1.2A8 8 0 1 0 6 16.5Z" />

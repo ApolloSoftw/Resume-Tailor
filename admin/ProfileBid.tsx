@@ -22,6 +22,7 @@ export type BidHistoryItem = {
   jobLink: string;
   status: string;
   resumeLink: string;
+  coverLetterLink: string;
   resumePdfLink: string;
   cost: number;
 };
@@ -634,21 +635,23 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * PAGE_SIZE;
 
-  async function previewResume(item: BidHistoryItem) {
-    if (!hasResume(item.resumeLink) || previewingId) return;
-    setPreviewingId(item.id);
+  async function previewDocument(item: BidHistoryItem, kind: "resume" | "cover-letter") {
+    const ready = kind === "resume" ? hasResume(item.resumeLink) : hasResume(item.coverLetterLink);
+    if (!ready || previewingId) return;
+    setPreviewingId(`${item.id}:${kind}`);
     setDownloadError("");
     try {
-      const response = await fetch(`/api/admin/bids/${item.id}/resume/preview`);
+      const response = await fetch(`/api/admin/bids/${item.id}/${kind}/preview`);
       const data = (await response.json()) as { error?: string; text?: string; company?: string; role?: string };
       if (!response.ok || !data.text) {
-        setDownloadError(data.error || "Could not preview this resume.");
+        setDownloadError(data.error || (kind === "resume" ? "Could not preview this resume." : "Could not preview this cover letter."));
         return;
       }
-      const title = [data.role || item.role, data.company || item.company].filter(Boolean).join(" at ") || "Tailored resume";
-      setPreview({ title, text: data.text });
+      const subject = [data.role || item.role, data.company || item.company].filter(Boolean).join(" at ");
+      const label = kind === "resume" ? "Resume" : "Cover letter";
+      setPreview({ title: subject ? `${label} · ${subject}` : label, text: data.text });
     } catch {
-      setDownloadError("Could not preview this resume.");
+      setDownloadError(kind === "resume" ? "Could not preview this resume." : "Could not preview this cover letter.");
     } finally {
       setPreviewingId("");
     }
@@ -761,19 +764,21 @@ function History({ items }: { items: BidHistoryItem[] }) {
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Cost</th>
               <th className="px-4 py-3 font-medium">Resume</th>
+              <th className="px-4 py-3 font-medium">Cover letter</th>
               <th className="px-4 py-3 font-medium">Interview</th>
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={8}>
                   {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
             ) : (
               pageItems.map((item) => {
                 const ready = hasResume(item.resumeLink);
+                const letterReady = hasResume(item.coverLetterLink);
                 const scheduled = item.status === "scheduled_interview";
                 const pdfLink = item.resumePdfLink.trim();
                 const canCopy = pdfLink.startsWith("http");
@@ -801,13 +806,26 @@ function History({ items }: { items: BidHistoryItem[] }) {
                     <td className="px-4 py-3">{statusLabel(item.status)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
-                      <HoverTip tip={ready ? (previewingId === item.id ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
+                      <HoverTip tip={ready ? (previewingId === `${item.id}:resume` ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
                         <button
                           className={iconButtonClass}
                           type="button"
                           disabled={!ready || Boolean(previewingId)}
                           aria-label="Preview resume"
-                          onClick={() => void previewResume(item)}
+                          onClick={() => void previewDocument(item, "resume")}
+                        >
+                          <PreviewIcon />
+                        </button>
+                      </HoverTip>
+                    </td>
+                    <td className="px-4 py-3">
+                      <HoverTip tip={letterReady ? (previewingId === `${item.id}:cover-letter` ? "Loading cover letter" : "Preview cover letter") : "No tailored cover letter yet"}>
+                        <button
+                          className={iconButtonClass}
+                          type="button"
+                          disabled={!letterReady || Boolean(previewingId)}
+                          aria-label="Preview cover letter"
+                          onClick={() => void previewDocument(item, "cover-letter")}
                         >
                           <PreviewIcon />
                         </button>
