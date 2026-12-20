@@ -29,7 +29,7 @@ export function BidStatusChart({ profiles }: { profiles: ProfileBidCounts[] }) {
   return (
     <figure className="mt-8 rounded-2xl border border-[#e6dfd4] bg-white p-5">
       <figcaption className="sr-only">
-        Bid status counts for each profile today: total, success, pending, failed, expired, and scheduled interview.
+        Bid status counts for each profile: total, success, pending, failed, expired, and scheduled interview.
       </figcaption>
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#3f4a55]">
         {SERIES.map((series) => (
@@ -109,7 +109,7 @@ export function BidStatusChart({ profiles }: { profiles: ProfileBidCounts[] }) {
         </div>
       </div>
       <table className="sr-only">
-        <caption>Today&apos;s bid status by profile</caption>
+        <caption>Bid status by profile</caption>
         <thead>
           <tr>
             <th>Profile</th>
