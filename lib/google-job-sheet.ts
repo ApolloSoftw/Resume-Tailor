@@ -122,6 +122,58 @@ async function ensureSheet(token: string, folderId: string, name: string, previo
   return created.id;
 }
 
+async function writeSheetRows(token: string, spreadsheetId: string, rows: string[][], previousLength: number) {
+  await googleFetch(
+    token,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}${Math.max(rows.length, 1)}?valueInputOption=USER_ENTERED`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ values: rows }),
+    },
+  );
+  if (previousLength > rows.length) {
+    await googleFetch(
+      token,
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A${rows.length + 1}:${LAST_COLUMN}${previousLength}:clear`,
+      { method: "POST", body: JSON.stringify({}) },
+    );
+  }
+}
+
+async function sheetProperties(token: string, spreadsheetId: string) {
+  const meta = await googleFetch<{ sheets?: { properties?: { sheetId?: number; gridProperties?: { rowCount?: number } } }[] }>(
+    token,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties.sheetId,sheets.properties.gridProperties.rowCount`,
+  );
+  return {
+    sheetId: meta.sheets?.[0]?.properties?.sheetId ?? 0,
+    rowCount: meta.sheets?.[0]?.properties?.gridProperties?.rowCount ?? 0,
+  };
+}
+
+async function trimSheetRows(token: string, spreadsheetId: string, keepRows: number) {
+  const { sheetId, rowCount } = await sheetProperties(token, spreadsheetId);
+  const keep = Math.max(keepRows, 1);
+  if (rowCount <= keep) return;
+  await googleFetch(token, `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      requests: [
+        {
+          deleteDimension: {
+            range: {
+              sheetId,
+              dimension: "ROWS",
+              startIndex: keep,
+              endIndex: rowCount,
+            },
+          },
+        },
+      ],
+    }),
+  });
+}
+
 async function writeHeader(token: string, spreadsheetId: string) {
   await googleFetch(
     token,
@@ -134,11 +186,7 @@ async function writeHeader(token: string, spreadsheetId: string) {
 }
 
 async function borderSheet(token: string, spreadsheetId: string, rowCount: number) {
-  const meta = await googleFetch<{ sheets?: { properties?: { sheetId?: number } }[] }>(
-    token,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties.sheetId`,
-  );
-  const sheetId = meta.sheets?.[0]?.properties?.sheetId ?? 0;
+  const { sheetId } = await sheetProperties(token, spreadsheetId);
   await googleFetch(token, `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
     method: "POST",
     body: JSON.stringify({
@@ -167,14 +215,14 @@ async function borderSheet(token: string, spreadsheetId: string, rowCount: numbe
 
 export function rowsWithDailyNumbers(values: string[][]) {
   const header = values[0] ?? [];
-  if (header[1] === "NO") return { rows: values.length ? values : [HEADERS], changed: false };
+  if (header[1] === "NO") {
+    const rows = compactSheetRows(values.length ? values : [HEADERS]);
+    return { rows, changed: rows.length !== values.length };
+  }
   const counts = new Map<string, number>();
   const rows: string[][] = [HEADERS];
   for (const existing of values.slice(1)) {
-    if (existing.every((cell) => !String(cell ?? "").trim())) {
-      rows.push(Array.from({ length: HEADERS.length }, () => ""));
-      continue;
-    }
+    if (existing.every((cell) => !String(cell ?? "").trim())) continue;
     const date = existing[0] ?? "";
     const no = (counts.get(date) ?? 0) + 1;
     counts.set(date, no);
@@ -189,6 +237,15 @@ export function rowsWithDailyNumbers(values: string[][]) {
     ]);
   }
   return { rows, changed: true };
+}
+
+export function compactSheetRows(values: string[][]) {
+  const header = values[0]?.some((cell) => String(cell ?? "").trim()) ? values[0] : HEADERS;
+  const rows = [header];
+  for (const row of values.slice(1)) {
+    if (row.some((cell) => String(cell ?? "").trim())) rows.push(row);
+  }
+  return rows;
 }
 
 export function nextDailyNo(values: string[][], date: string) {
@@ -259,41 +316,43 @@ export async function appendProfileJobSheet(
     token,
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}`,
   );
+  const previousLength = current.values?.length ?? 0;
   const migrated = rowsWithDailyNumbers(current.values ?? []);
-  if (migrated.changed) {
+  const rows = compactSheetRows(migrated.rows);
+  if (migrated.changed || rows.length !== previousLength) {
+    await writeSheetRows(token, spreadsheetId, rows, previousLength);
+  }
+  const alreadyThere = sheetHasJob(rows, row);
+  if (!alreadyThere) {
+    const nextRow = rows.length + 1;
     await googleFetch(
       token,
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}${migrated.rows.length}?valueInputOption=USER_ENTERED`,
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A${nextRow}:${LAST_COLUMN}${nextRow}?valueInputOption=USER_ENTERED`,
       {
         method: "PUT",
-        body: JSON.stringify({ values: migrated.rows }),
+        body: JSON.stringify({
+          values: [[
+            row.date,
+            nextDailyNo(rows, row.date),
+            row.platform,
+            row.companyApplicationLink,
+            row.company,
+            row.role,
+            row.jobPlatformLink,
+          ]],
+        }),
       },
     );
-  }
-  const alreadyThere = sheetHasJob(migrated.rows, row);
-  if (!alreadyThere) {
-    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}:append`);
-    url.searchParams.set("valueInputOption", "USER_ENTERED");
-    url.searchParams.set("insertDataOption", "INSERT_ROWS");
-    await googleFetch(token, url.toString(), {
-      method: "POST",
-      body: JSON.stringify({
-        values: [[
-          row.date,
-          nextDailyNo(migrated.rows, row.date),
-          row.platform,
-          row.companyApplicationLink,
-          row.company,
-          row.role,
-          row.jobPlatformLink,
-        ]],
-      }),
-    });
   }
   const filled = await googleFetch<{ values?: string[][] }>(
     token,
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A:${LAST_COLUMN}`,
   );
-  await borderSheet(token, spreadsheetId, filled.values?.length ?? 1);
+  const filledRows = compactSheetRows(filled.values ?? []);
+  if (filledRows.length !== (filled.values?.length ?? 0)) {
+    await writeSheetRows(token, spreadsheetId, filledRows, filled.values?.length ?? 0);
+  }
+  await trimSheetRows(token, spreadsheetId, filledRows.length);
+  await borderSheet(token, spreadsheetId, filledRows.length);
   return spreadsheetId;
 }

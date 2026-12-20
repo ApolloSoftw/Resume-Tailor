@@ -616,7 +616,7 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const [downloadError, setDownloadError] = useState("");
   const [preview, setPreview] = useState<{ title: string; text: string } | null>(null);
   const [previewingId, setPreviewingId] = useState("");
-  const [date, setDate] = useState(todayKey);
+  const [date, setDate] = useState("");
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
@@ -763,15 +763,14 @@ function History({ items }: { items: BidHistoryItem[] }) {
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Cost</th>
-              <th className="px-4 py-3 font-medium">Resume</th>
-              <th className="px-4 py-3 font-medium">Cover letter</th>
+              <th className="px-4 py-3 font-medium">Preview</th>
               <th className="px-4 py-3 font-medium">Interview</th>
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={8}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
                   {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
@@ -806,30 +805,30 @@ function History({ items }: { items: BidHistoryItem[] }) {
                     <td className="px-4 py-3">{statusLabel(item.status)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatCost(item.cost)}</td>
                     <td className="px-4 py-3">
-                      <HoverTip tip={ready ? (previewingId === `${item.id}:resume` ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
-                        <button
-                          className={iconButtonClass}
-                          type="button"
-                          disabled={!ready || Boolean(previewingId)}
-                          aria-label="Preview resume"
-                          onClick={() => void previewDocument(item, "resume")}
-                        >
-                          <PreviewIcon />
-                        </button>
-                      </HoverTip>
-                    </td>
-                    <td className="px-4 py-3">
-                      <HoverTip tip={letterReady ? (previewingId === `${item.id}:cover-letter` ? "Loading cover letter" : "Preview cover letter") : "No tailored cover letter yet"}>
-                        <button
-                          className={iconButtonClass}
-                          type="button"
-                          disabled={!letterReady || Boolean(previewingId)}
-                          aria-label="Preview cover letter"
-                          onClick={() => void previewDocument(item, "cover-letter")}
-                        >
-                          <PreviewIcon />
-                        </button>
-                      </HoverTip>
+                      <div className="flex items-center gap-2">
+                        <HoverTip tip={ready ? (previewingId === `${item.id}:resume` ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
+                          <button
+                            className={previewButtonClass}
+                            type="button"
+                            disabled={!ready || Boolean(previewingId)}
+                            aria-label="Preview resume"
+                            onClick={() => void previewDocument(item, "resume")}
+                          >
+                            Resume
+                          </button>
+                        </HoverTip>
+                        <HoverTip tip={letterReady ? (previewingId === `${item.id}:cover-letter` ? "Loading cover letter" : "Preview cover letter") : "No tailored cover letter yet"}>
+                          <button
+                            className={previewButtonClass}
+                            type="button"
+                            disabled={!letterReady || Boolean(previewingId)}
+                            aria-label="Preview cover letter"
+                            onClick={() => void previewDocument(item, "cover-letter")}
+                          >
+                            Cover letter
+                          </button>
+                        </HoverTip>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -954,10 +953,6 @@ function History({ items }: { items: BidHistoryItem[] }) {
   );
 }
 
-function todayKey() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-}
-
 function pageNumbers(pageCount: number, currentPage: number) {
   const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
   const end = Math.min(pageCount, start + 4);
@@ -971,6 +966,9 @@ const searchClass =
 
 const iconButtonClass =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white text-[#3f4a55] disabled:pointer-events-none disabled:opacity-40";
+
+const previewButtonClass =
+  "inline-flex h-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2.5 text-xs font-medium text-[#3f4a55] disabled:pointer-events-none disabled:opacity-40";
 
 const pageButtonClass =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2 font-medium disabled:opacity-40";
@@ -1007,15 +1005,6 @@ function LinkIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function PreviewIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.6" />
     </svg>
   );
 }

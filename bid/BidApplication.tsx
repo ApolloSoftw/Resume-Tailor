@@ -68,8 +68,8 @@ function linkedinLabel(url: string) {
 
 const BID_SECTIONS = [
   ["resume", "Resume"],
-  ["history", "Work history & education"],
-  ["questions", "Questions and answers"],
+  ["history", "Personal"],
+  ["questions", "QA"],
 ] as const;
 
 type BidSection = (typeof BID_SECTIONS)[number][0];
@@ -816,7 +816,7 @@ export function BidApplication({
             <Icon>
               <path d="M6 16.5 4 20l4.2-1.2A8 8 0 1 0 6 16.5Z" />
             </Icon>
-            Questions and answers
+            QA
           </h2>
           <div className="mt-4 flex max-h-[28rem] flex-col gap-3 overflow-y-auto rounded-lg bg-[#f6f1e8] p-3">
             {chat.length === 0 && !answering ? (
