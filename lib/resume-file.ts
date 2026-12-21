@@ -1,6 +1,15 @@
 import { DriveActionError, downloadDriveFile } from "@/lib/google-resume-style";
 import { buildCoverLetterPdf, buildTailoredResumePdf, type CoverLetterProfile } from "@/lib/resume-pdf";
 
+function pdfErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof DriveActionError) return error.message;
+  if (error instanceof Error && error.message === "This Google account needs to be connected again.") {
+    return error.message;
+  }
+  if (error instanceof Error && error.message.startsWith("Add the Google ")) return error.message;
+  return fallback;
+}
+
 export async function tailoredResumeFile(input: {
   resumeJson: string;
   styleConnectionId: string;
@@ -21,8 +30,7 @@ export async function tailoredResumeFile(input: {
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;
   } catch (error) {
-    const message = error instanceof DriveActionError ? error.message : "Could not build this resume PDF.";
-    return { error: message, status: 502 as const };
+    return { error: pdfErrorMessage(error, "Could not build this resume PDF."), status: 502 as const };
   }
 }
 
@@ -47,7 +55,6 @@ export async function tailoredCoverLetterFile(input: {
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;
   } catch (error) {
-    const message = error instanceof DriveActionError ? error.message : "Could not build this cover letter PDF.";
-    return { error: message, status: 502 as const };
+    return { error: pdfErrorMessage(error, "Could not build this cover letter PDF."), status: 502 as const };
   }
 }

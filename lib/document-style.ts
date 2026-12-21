@@ -174,7 +174,12 @@ export async function previewDocumentStyle(kind: StyleKind, id: string) {
       },
     });
   } catch (error) {
-    const message = error instanceof DriveActionError ? error.message : "Could not show this PDF.";
+    const message =
+      error instanceof DriveActionError
+        ? error.message
+        : error instanceof Error && error.message === "This Google account needs to be connected again."
+          ? error.message
+          : "Could not show this PDF.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

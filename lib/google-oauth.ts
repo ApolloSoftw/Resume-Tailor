@@ -145,9 +145,22 @@ export async function accessTokenForRefreshToken(refreshToken: string) {
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body });
   const payload = (await response.json()) as TokenResponse;
   if (!response.ok || !payload.access_token) {
+    console.error("Google token refresh failed", payload.error || response.status);
     throw new Error("This Google account needs to be connected again.");
   }
   return payload.access_token;
+}
+
+async function reattachOrphanDocumentStyles(connectionId: string) {
+  const connections = await prisma.googleConnection.findMany({ select: { id: true } });
+  if (connections.length !== 1 || connections[0]?.id !== connectionId) return;
+  const orphaned = {
+    AND: [{ googleConnectionId: { not: "" } }, { googleConnectionId: { notIn: connections.map((connection) => connection.id) } }],
+  };
+  await prisma.$transaction([
+    prisma.resumeStyle.updateMany({ where: orphaned, data: { googleConnectionId: connectionId } }),
+    prisma.coverLetterStyle.updateMany({ where: orphaned, data: { googleConnectionId: connectionId } }),
+  ]);
 }
 
 export async function accessTokenForConnection(refreshTokenEncrypted: string) {
@@ -188,15 +201,18 @@ export async function saveGoogleConnection(
         data: { driveFolderId: "", driveFolderName: "" },
       });
     }
+    await reattachOrphanDocumentStyles(current.id);
     return;
   }
 
   if (existingByEmail) {
-    if (!refreshToken) return;
-    await prisma.googleConnection.update({
-      where: { id: existingByEmail.id },
-      data: { refreshTokenEncrypted: encryptedRefreshToken(refreshToken) },
-    });
+    if (refreshToken) {
+      await prisma.googleConnection.update({
+        where: { id: existingByEmail.id },
+        data: { refreshTokenEncrypted: encryptedRefreshToken(refreshToken) },
+      });
+    }
+    await reattachOrphanDocumentStyles(existingByEmail.id);
     return;
   }
   if (!refreshToken) {
@@ -204,7 +220,8 @@ export async function saveGoogleConnection(
       "Google did not return a refresh token. Remove Resume Tailor from that Google account and connect again.",
     );
   }
-  await prisma.googleConnection.create({
+  const created = await prisma.googleConnection.create({
     data: { email, refreshTokenEncrypted: encryptedRefreshToken(refreshToken) },
   });
+  await reattachOrphanDocumentStyles(created.id);
 }

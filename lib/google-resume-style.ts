@@ -169,10 +169,20 @@ async function fileLink(token: string, fileId: string, current?: string) {
   return file.webViewLink || `https://drive.google.com/file/d/${fileId}/view`;
 }
 
-async function tokenForConnection(connectionId: string) {
+async function connectionForStyle(connectionId: string) {
   if (!connectionId) return null;
   const connection = await prisma.googleConnection.findUnique({ where: { id: connectionId } });
-  if (!connection) return null;
+  if (connection) return connection;
+  const connections = await prisma.googleConnection.findMany();
+  return connections.length === 1 ? connections[0] : null;
+}
+
+async function tokenForConnection(connectionId: string) {
+  if (!connectionId) return null;
+  const connection = await connectionForStyle(connectionId);
+  if (!connection) {
+    throw new DriveActionError("This Google account needs to be connected again.");
+  }
   return accessTokenForConnection(connection.refreshTokenEncrypted);
 }
 
