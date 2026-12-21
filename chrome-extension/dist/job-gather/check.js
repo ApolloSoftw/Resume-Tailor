@@ -57,6 +57,11 @@ function jobAddBlockedMessage(missing) {
   return `This job was not added because the ${list} ${verb} not obtained correctly.`;
 }
 
+function bannedCompanyMessage(company) {
+  const name = (company || "").trim() || "This company";
+  return `This job was not added because ${name} is a banned company.`;
+}
+
 function showNotice(message) {
   noticeText.textContent = message;
   show(notice, true);
@@ -127,6 +132,7 @@ function renderResult(data) {
   if (data && missingName(data.company)) {
     manualInput(fields.company, "Company name", (value) => {
       result.company = value.trim();
+      result.bannedCompany = false;
     });
   } else {
     markManual(fields.company, false);
@@ -586,7 +592,8 @@ checkForm.addEventListener("submit", async (event) => {
       }),
     });
     renderResult(data);
-    if (data.notice && !data.duplicate) showError(data.notice);
+    if (data.bannedCompany && data.notice) showError(data.notice);
+    else if (data.notice && !data.duplicate) showError(data.notice);
   } catch (error) {
     renderResult(null);
     showError(error instanceof Error ? error.message : "Could not check this job link.");
@@ -608,6 +615,17 @@ addButton.addEventListener("click", async () => {
   addButton.disabled = true;
   addButton.textContent = "Adding…";
   try {
+    const ban = await api(session, "/api/jobs/ban-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company: result.company || "" }),
+    });
+    if (ban.bannedCompany) {
+      addButton.disabled = false;
+      addButton.textContent = "Add";
+      showNotice(ban.notice || bannedCompanyMessage(result.company || ""));
+      return;
+    }
     const data = await api(session, "/api/jobs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

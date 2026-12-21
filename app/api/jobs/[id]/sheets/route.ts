@@ -1,4 +1,6 @@
+import { bannedCompanyFor, bannedCompanyMessage } from "@/lib/banned-companies";
 import { enqueueJobAdd } from "@/lib/job-add-queue";
+import { prisma } from "@/lib/prisma";
 import { syncJobToSheets } from "@/lib/sync-job-sheets";
 import { requirePortal } from "@/lib/require-portal";
 import { NextResponse } from "next/server";
@@ -13,6 +15,14 @@ export async function POST(
   if (auth instanceof NextResponse) return auth;
 
   const { id } = await context.params;
+  const job = await prisma.jobUrl.findUnique({ where: { id }, select: { company: true } });
+  if (!job) {
+    return NextResponse.json({ error: "That job was not found." }, { status: 404 });
+  }
+  const banned = await bannedCompanyFor(job.company);
+  if (banned) {
+    return NextResponse.json({ error: bannedCompanyMessage(banned.name) }, { status: 400 });
+  }
   const result = await enqueueJobAdd(() => syncJobToSheets(id, auth));
   if (!result) {
     return NextResponse.json({ error: "That job was not found." }, { status: 404 });

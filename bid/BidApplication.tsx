@@ -1,5 +1,6 @@
 "use client";
 
+import { bannedBidMessage } from "@/lib/banned-company-text";
 import { bidStatusLabel } from "@/lib/bid-status";
 import { PORTALS } from "@/lib/portals";
 import { chooseSaveFile, saveResponseFile } from "@/lib/save-download";
@@ -16,6 +17,8 @@ export type BidJob = {
   reason: string;
   resumeLink: string;
   coverLetterLink: string;
+  company: string;
+  bannedCompany: boolean;
 };
 
 export type BidProfile = {
@@ -166,8 +169,8 @@ export function BidApplication({
   const hasResume = resumeLink !== "" && resumeLink.toLowerCase() !== "none";
   const hasCoverLetter = coverLetterLink !== "" && coverLetterLink.toLowerCase() !== "none";
   const canGenerateResume = Boolean(currentJob) && currentJob.status === "pending" && (!hasResume || !hasCoverLetter);
-  const canSaveResult = Boolean(currentJob) && currentJob.status === "pending";
-  const statusLocked = Boolean(currentJob) && currentJob.status !== "pending";
+  const canSaveResult = Boolean(currentJob) && currentJob.status === "pending" && !currentJob.bannedCompany;
+  const statusLocked = Boolean(currentJob) && (currentJob.status !== "pending" || currentJob.bannedCompany);
   const currentNumber = datedJobs.length === 0 ? 0 : safeIndex + 1;
   const matched = profiles.find((item) => item.id === currentJob?.profileId) ?? profiles[0];
   const person = matched ?? {
@@ -922,6 +925,9 @@ export function BidApplication({
             {saving ? "Saving…" : "Save"}
           </button>
           {saveNote ? <span className="shrink-0 text-sm">{saveNote}</span> : null}
+          {currentJob?.bannedCompany ? (
+            <p className="w-full text-sm text-red-700">{bannedBidMessage(currentJob.company)}</p>
+          ) : null}
         </section>
         ) : null}
       </main>

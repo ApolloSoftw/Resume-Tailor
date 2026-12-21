@@ -277,6 +277,7 @@ function render() {
   const job = currentJob();
   const profile = currentProfile();
   const pending = job?.status === "pending";
+  const banned = Boolean(job?.bannedCompany);
   const jobChanged = (job?.id || "") !== shownJobId;
   if (jobChanged) shownJobId = job?.id || "";
   jobCount.textContent = `${dated.length === 0 ? 0 : jobIndex + 1}/${dated.length}`;
@@ -350,16 +351,18 @@ function render() {
     statusInput.value = nextStatus;
     reasonInput.value = job?.reason || "";
   }
-  const lockedStatus = Boolean(job) && !pending;
+  const lockedStatus = Boolean(job) && (!pending || banned);
   statusInput.hidden = lockedStatus;
-  statusInput.disabled = !pending || busy;
+  statusInput.disabled = !pending || banned || busy;
   statusLabel.hidden = !lockedStatus;
   statusLabel.textContent = lockedStatus ? bidStatusLabel(job.status) : "";
   reasonInput.hidden = (lockedStatus ? job.status : statusInput.value) !== "failed";
-  reasonInput.disabled = !pending || busy;
+  reasonInput.disabled = !pending || banned || busy;
   if (lockedStatus) reasonInput.readOnly = true;
   else reasonInput.readOnly = false;
-  saveButton.disabled = !job || !pending || busy;
+  saveButton.disabled = !job || !pending || banned || busy;
+  if (banned) saveNote.textContent = `${(job.company || "").trim() || "This company"} is banned for job applications.`;
+  else if (jobChanged) saveNote.textContent = "";
 }
 
 async function chooseSaveFile(suggestedName) {
@@ -632,7 +635,7 @@ renderChat();
 saveButton.addEventListener("click", async () => {
   const job = currentJob();
   const status = statusInput.value;
-  if (!job || job.status !== "pending" || busy) return;
+  if (!job || job.status !== "pending" || job.bannedCompany || busy) return;
   if (status !== "pending" && status !== "success" && status !== "failed" && status !== "expired") return;
   const reason = status === "failed" ? reasonInput.value.trim() : "";
   busy = true;

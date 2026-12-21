@@ -808,24 +808,24 @@ function History({ items }: { items: BidHistoryItem[] }) {
                       <div className="flex items-center gap-2">
                         <HoverTip tip={ready ? (previewingId === `${item.id}:resume` ? "Loading resume" : "Preview resume") : "No tailored resume yet"}>
                           <button
-                            className={previewButtonClass}
+                            className={iconButtonClass}
                             type="button"
                             disabled={!ready || Boolean(previewingId)}
                             aria-label="Preview resume"
                             onClick={() => void previewDocument(item, "resume")}
                           >
-                            Resume
+                            <ResumePreviewIcon />
                           </button>
                         </HoverTip>
                         <HoverTip tip={letterReady ? (previewingId === `${item.id}:cover-letter` ? "Loading cover letter" : "Preview cover letter") : "No tailored cover letter yet"}>
                           <button
-                            className={previewButtonClass}
+                            className={iconButtonClass}
                             type="button"
                             disabled={!letterReady || Boolean(previewingId)}
                             aria-label="Preview cover letter"
                             onClick={() => void previewDocument(item, "cover-letter")}
                           >
-                            Cover letter
+                            <CoverLetterPreviewIcon />
                           </button>
                         </HoverTip>
                       </div>
@@ -967,9 +967,6 @@ const searchClass =
 const iconButtonClass =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white text-[#3f4a55] disabled:pointer-events-none disabled:opacity-40";
 
-const previewButtonClass =
-  "inline-flex h-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2.5 text-xs font-medium text-[#3f4a55] disabled:pointer-events-none disabled:opacity-40";
-
 const pageButtonClass =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-2 font-medium disabled:opacity-40";
 
@@ -977,15 +974,27 @@ const pageCurrentClass =
   "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#e87722] bg-[#e87722] px-2 font-medium text-white";
 
 function HoverTip({ tip, children }: { tip: string; children: ReactNode }) {
+  const [tipPos, setTipPos] = useState<{ left: number; top: number } | null>(null);
+
   return (
-    <span className="group relative inline-flex">
+    <span
+      className="relative inline-flex"
+      onMouseEnter={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setTipPos({ left: rect.left + rect.width / 2, top: rect.top - 8 });
+      }}
+      onMouseLeave={() => setTipPos(null)}
+    >
       {children}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden -translate-x-1/2 rounded-md bg-[#1c2740] px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md group-hover:block"
-      >
-        {tip}
-      </span>
+      {tipPos ? (
+        <span
+          role="tooltip"
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full rounded-md bg-[#1c2740] px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md"
+          style={{ left: tipPos.left, top: tipPos.top }}
+        >
+          {tip}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -1005,6 +1014,25 @@ function LinkIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ResumePreviewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5Z" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M14 3.5V8h4.5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M8.5 12h7M8.5 15.5h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CoverLetterPreviewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3.5" y="6" width="17" height="12.5" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="m4.5 7.5 7.5 5.5 7.5-5.5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
 }

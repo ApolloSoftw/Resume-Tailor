@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { resumeCost } from "@/lib/resume-generate";
+import { resumeCost, roundCost } from "@/lib/resume-generate";
 
 type Usage = {
   prompt_tokens?: number;
@@ -8,13 +8,17 @@ type Usage = {
   output_tokens?: number;
   cost?: number;
   total_cost?: number;
-  prompt_tokens_details?: { cached_tokens?: number };
+  prompt_tokens_details?: {
+    cached_tokens?: number;
+    cache_write_tokens?: number;
+    cache_write_tokens_details?: { ttl_30m_tokens?: number; ttl_12h_tokens?: number };
+  };
 };
 
 function modelCandidates(model: string) {
   const trimmed = model.trim();
   const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([trimmed, slug])];
+  return [...new Set([slug, trimmed])];
 }
 
 function plainAnswer(content: string) {
@@ -31,10 +35,11 @@ async function complete(model: string, apiKey: string, prompt: string) {
     { role: "user", content: prompt },
   ];
   const attempts: Record<string, unknown>[] = [
-    { temperature: 0.4, max_completion_tokens: 800 },
+    { max_completion_tokens: 800 },
     { max_completion_tokens: 800 },
   ];
   let lastError = "The QA model did not return an answer.";
+  let billed = 0;
 
   for (const modelId of modelCandidates(model)) {
     for (const extra of attempts) {
@@ -51,10 +56,12 @@ async function complete(model: string, apiKey: string, prompt: string) {
         error?: { message?: string };
         choices?: Array<{ message?: { content?: string } }>;
         usage?: Usage;
+        service_tier?: string;
       };
       if (response.ok) {
+        billed = roundCost(billed + resumeCost(modelId, payload.usage ?? null, null, payload.service_tier));
         const content = plainAnswer(payload.choices?.[0]?.message?.content ?? "");
-        if (content) return { content, usage: payload.usage ?? null, model: modelId };
+        if (content) return { content, cost: billed };
         lastError = "The QA model returned an empty answer.";
         continue;
       }
@@ -62,7 +69,7 @@ async function complete(model: string, apiKey: string, prompt: string) {
       if (/model/i.test(lastError) && /not found|does not exist|invalid/i.test(lastError)) break;
     }
   }
-  return { error: lastError };
+  return { error: lastError, cost: billed };
 }
 
 export async function generateBidAnswer(input: {
@@ -76,7 +83,7 @@ export async function generateBidAnswer(input: {
     (await prisma.apiKey.findFirst({ where: { purpose: "QA" } })) ??
     (await prisma.apiKey.findFirst({ where: { purpose: "qa" } }));
   if (!apiKey?.value || !apiKey.model) {
-    return { error: "No QA API key is configured." as const };
+    return { error: "No QA API key is configured." as const, cost: 0 };
   }
 
   const prompt = [
@@ -98,9 +105,9 @@ export async function generateBidAnswer(input: {
 
   try {
     const result = await complete(apiKey.model, apiKey.value, prompt);
-    if ("error" in result) return { error: result.error };
-    return { answer: result.content, cost: resumeCost(result.model, result.usage) };
+    if ("error" in result) return { error: result.error, cost: result.cost };
+    return { answer: result.content, cost: result.cost };
   } catch {
-    return { error: "The QA model could not be reached." as const };
+    return { error: "The QA model could not be reached." as const, cost: 0 };
   }
 }

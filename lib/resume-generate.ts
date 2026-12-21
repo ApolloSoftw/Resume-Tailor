@@ -25,7 +25,11 @@ type Usage = {
   output_tokens?: number;
   cost?: number;
   total_cost?: number;
-  prompt_tokens_details?: { cached_tokens?: number };
+  prompt_tokens_details?: {
+    cached_tokens?: number;
+    cache_write_tokens?: number;
+    cache_write_tokens_details?: { ttl_30m_tokens?: number; ttl_12h_tokens?: number };
+  };
 };
 
 const MODEL_PRICES: Array<{
@@ -36,7 +40,7 @@ const MODEL_PRICES: Array<{
   longAfter?: number;
 }> = [
   { match: /gpt-6\.2-sol/i, input: 2, output: 10, cached: 0.1, longAfter: 272_000 },
-  { match: /gpt-6-luna/i, input: 0.1, output: 0.5, cached: 0.01 },
+  { match: /gpt-6-luna/i, input: 0.1, output: 0.5, cached: 0.01, longAfter: 272_000 },
   { match: /gpt-4o-mini/i, input: 0.15, output: 0.6, cached: 0.075 },
   { match: /gpt-4o/i, input: 2.5, output: 10, cached: 1.25 },
   { match: /gpt-4\.1-nano/i, input: 0.1, output: 0.4, cached: 0.025 },
@@ -50,7 +54,14 @@ const MODEL_PRICES: Array<{
 function modelCandidates(model: string) {
   const trimmed = model.trim();
   const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([trimmed, slug])];
+  return [...new Set([slug, trimmed])];
+}
+
+function tierMultiplier(serviceTier: string | undefined) {
+  const tier = (serviceTier || "default").toLowerCase();
+  if (tier === "fast" || tier === "priority") return 2;
+  if (tier === "ultrafast") return 3;
+  return 1;
 }
 
 function stripHtml(html: string) {
@@ -188,7 +199,12 @@ function numberFrom(record: Record<string, unknown> | null, keys: string[]) {
   return null;
 }
 
-export function resumeCost(model: string, usage: Usage | null, extra?: Record<string, unknown> | null) {
+export function resumeCost(
+  model: string,
+  usage: Usage | null,
+  extra?: Record<string, unknown> | null,
+  serviceTier?: string,
+) {
   const direct = numberFrom(usage as Record<string, unknown> | null, ["cost", "total_cost"]) ?? numberFrom(extra ?? null, ["cost", "total_cost"]);
   if (direct !== null) return roundCost(direct);
   if (!usage) return 0;
@@ -198,15 +214,29 @@ export function resumeCost(model: string, usage: Usage | null, extra?: Record<st
   const input = usage.prompt_tokens ?? usage.input_tokens ?? 0;
   const output = usage.completion_tokens ?? usage.output_tokens ?? 0;
   const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
-  const fresh = Math.max(0, input - cached);
+  const written = usage.prompt_tokens_details?.cache_write_tokens ?? 0;
+  const written12h = usage.prompt_tokens_details?.cache_write_tokens_details?.ttl_12h_tokens ?? 0;
+  const written30m = Math.max(0, written - written12h);
+  const ordinary = Math.max(0, input - cached - written);
   const long = prices.longAfter !== undefined && input > prices.longAfter;
   const inputRate = long ? prices.input * 2 : prices.input;
   const outputRate = long ? prices.output * 1.5 : prices.output;
   const cachedRate = long ? (prices.cached ?? prices.input) * 2 : (prices.cached ?? prices.input);
-  return roundCost((fresh * inputRate + cached * cachedRate + output * outputRate) / 1_000_000);
+  const writeRate = inputRate * 1.25;
+  const write12hRate = inputRate * 2.5;
+  const tier = tierMultiplier(serviceTier);
+  return roundCost(
+    ((ordinary * inputRate +
+      written30m * writeRate +
+      written12h * write12hRate +
+      cached * cachedRate +
+      output * outputRate) /
+      1_000_000) *
+      tier,
+  );
 }
 
-function roundCost(value: number) {
+export function roundCost(value: number) {
   return Math.round(value * 1_000_000) / 1_000_000;
 }
 
@@ -220,11 +250,11 @@ async function complete(model: string, apiKey: string, prompt: string) {
     { role: "user", content: prompt },
   ];
   const attempts: Record<string, unknown>[] = [
-    { temperature: 0.3, max_completion_tokens: 8000, response_format: { type: "json_object" } },
+    { max_completion_tokens: 8000, response_format: { type: "json_object" } },
     { max_completion_tokens: 8000 },
   ];
   let lastError = "The resume model did not return a result.";
-  let lastUsage: Usage | null = null;
+  let billed = 0;
 
   for (const modelId of modelCandidates(model)) {
     for (const extra of attempts) {
@@ -241,11 +271,12 @@ async function complete(model: string, apiKey: string, prompt: string) {
         error?: { message?: string };
         choices?: Array<{ message?: { content?: string } }>;
         usage?: Usage;
+        service_tier?: string;
       };
       if (response.ok) {
+        billed = roundCost(billed + resumeCost(modelId, payload.usage ?? null, null, payload.service_tier));
         const content = payload.choices?.[0]?.message?.content ?? "";
-        lastUsage = payload.usage ?? null;
-        if (content) return { content, usage: lastUsage, model: modelId };
+        if (content) return { content, cost: billed };
         lastError = "The resume model returned an empty response.";
         continue;
       }
@@ -253,7 +284,7 @@ async function complete(model: string, apiKey: string, prompt: string) {
       if (/model/i.test(lastError) && /not found|does not exist|invalid/i.test(lastError)) break;
     }
   }
-  return { error: lastError };
+  return { error: lastError, cost: billed };
 }
 
 export async function generateTailoredResume(candidate: ResumeCandidate, job: { url: string; company: string; role: string; posting: string }) {
@@ -261,33 +292,33 @@ export async function generateTailoredResume(candidate: ResumeCandidate, job: { 
     (await prisma.apiKey.findFirst({ where: { purpose: "resume" } })) ??
     (await prisma.apiKey.findFirst({ where: { purpose: "Resume" } }));
   if (!apiKey?.value || !apiKey.model) {
-    return { error: "No resume API key is configured." as const };
+    return { error: "No resume API key is configured." as const, cost: 0 };
   }
 
+  let cost = 0;
   try {
     const prompt = resumePrompt(candidate, job);
     const drafts = [prompt, `${prompt}\n\nThe previous draft left experience highlights empty. Return the full JSON again and write every highlight the basic prompt requires for roles with no dedicated prompt.`];
-    let cost = 0;
     let resume: Record<string, unknown> | null = null;
     for (const draft of drafts) {
       const result = await complete(apiKey.model, apiKey.value, draft);
-      if ("error" in result) return { error: result.error };
-      cost = roundCost(cost + resumeCost(result.model, result.usage));
+      cost = roundCost(cost + result.cost);
+      if ("error" in result) return { error: result.error, cost };
       try {
         resume = asObject(result.content);
       } catch {
         resume = null;
       }
-      if (!resume) return { error: "The resume model returned invalid JSON." };
+      if (!resume) return { error: "The resume model returned invalid JSON.", cost };
       if (!highlightsMissing(resume, candidate)) break;
       resume = null;
     }
-    if (!resume) return { error: "The resume model left the experience bullets empty." };
+    if (!resume) return { error: "The resume model left the experience bullets empty.", cost };
     return {
       json: JSON.stringify(applySectionFlags(resume, candidate), null, 2),
       cost,
     };
   } catch {
-    return { error: "The resume model could not be reached." };
+    return { error: "The resume model could not be reached.", cost };
   }
 }

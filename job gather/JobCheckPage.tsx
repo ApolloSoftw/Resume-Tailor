@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState, type ReactNode } from "react";
+import { bannedCompanyMessage } from "@/lib/banned-company-text";
 import { employerApplicationLink, jobAddBlockedMessage, missingJobAddFields } from "@/lib/job-gather-fields";
 import { PORTALS } from "@/lib/portals";
 
@@ -19,6 +20,7 @@ type JobCheckResult = {
   platformUrl?: string;
   postedDate?: string | null;
   notice?: string;
+  bannedCompany?: boolean;
   duplicate?: boolean;
   reviewRequired?: boolean;
   reviewReason?: string;
@@ -178,7 +180,8 @@ export function JobCheckPage({ userName }: { userName: string }) {
         setError(data.error || "Could not check this job link.");
         return;
       }
-      if (data.notice && !data.duplicate) setError(data.notice);
+      if (data.bannedCompany && data.notice) setError(data.notice);
+      else if (data.notice && !data.duplicate) setError(data.notice);
       setManualCompany(missingName(data.company) ? "" : null);
       setManualRole(missingName(data.role || data.title) ? "" : null);
       setResult(data);
@@ -195,7 +198,7 @@ export function JobCheckPage({ userName }: { userName: string }) {
     setResult((current) => {
       if (!current) return current;
       if (field === "role") return { ...current, role: value, title: value };
-      return { ...current, company: value };
+      return { ...current, company: value, bannedCompany: false };
     });
   }
 
@@ -243,6 +246,16 @@ export function JobCheckPage({ userName }: { userName: string }) {
     setNotice("");
     setAdding(true);
     try {
+      const banResponse = await fetch("/api/jobs/ban-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company: result.company || "" }),
+      });
+      const ban = (await banResponse.json()) as { bannedCompany?: boolean; notice?: string };
+      if (banResponse.ok && ban.bannedCompany) {
+        setNotice(ban.notice || bannedCompanyMessage(result.company || ""));
+        return;
+      }
       const response = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

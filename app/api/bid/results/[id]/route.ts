@@ -1,4 +1,5 @@
 import { bidAction, jobActivityDetail, recordActivity } from "@/lib/activity";
+import { bannedBidMessage, bannedCompanyFor } from "@/lib/banned-companies";
 import { BID_STATUSES } from "@/lib/bid-status";
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
@@ -36,6 +37,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
   if (bid.bidStatus !== "pending") {
     return NextResponse.json({ error: "This bid is no longer pending." }, { status: 409 });
+  }
+  const banned = await bannedCompanyFor(bid.jobUrl.company);
+  if (banned) {
+    return NextResponse.json({ error: bannedBidMessage(banned.name) }, { status: 409 });
   }
 
   const reason = status === "failed" ? (body.reason ?? "").trim().slice(0, 2000) : "";
