@@ -49,13 +49,7 @@ export type BidProfile = {
 function openingSelection(jobs: BidJob[], today: string) {
   const open = jobs.find((job) => job.status === "pending");
   const day = open?.date ?? today;
-  return { day, index: firstPendingIndex(jobs, day) };
-}
-
-function firstPendingIndex(jobs: BidJob[], day: string) {
-  const dated = jobs.filter((job) => job.date === day);
-  const index = dated.findIndex((job) => job.status === "pending");
-  return index < 0 ? 0 : index;
+  return { day, index: 0 };
 }
 
 function initials(name: string) {
@@ -490,7 +484,7 @@ export function BidApplication({
                 const next = event.target.value;
                 if (!next) return;
                 setDate(next);
-                setJobIndex(firstPendingIndex(jobList, next));
+                setJobIndex(0);
               }}
             />
           </label>

@@ -2,6 +2,7 @@ import { withLock } from "@/lib/async-lock";
 import { scheduleBidDocuments } from "@/lib/generate-bid-documents";
 import { accessTokenForConnection } from "@/lib/google-oauth";
 import { appendProfileJobSheet } from "@/lib/google-job-sheet";
+import { pendingBidCount, seekLimitReached } from "@/lib/pending-seek-limit";
 import { capableHolds } from "@/lib/profile-admin";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -86,6 +87,7 @@ async function syncJobSheet(
   const sheets: string[] = [];
   const failures: string[] = [];
   const skipped: string[] = [];
+  const limited: string[] = [];
   const createdBidIds: string[] = [];
 
   for (const profile of matches) {
@@ -96,6 +98,12 @@ async function syncJobSheet(
     });
     if (bid) {
       skipped.push(profile.name);
+      continue;
+    }
+
+    const pending = await pendingBidCount(profile.id);
+    if (seekLimitReached(profile.pendingSeekLimit, pending)) {
+      limited.push(profile.name);
       continue;
     }
 
@@ -165,8 +173,9 @@ async function syncJobSheet(
 
   const addedNote = sheets.length > 0 ? `Added to ${sheets.join(", ")}.` : "";
   const skippedNote = skipped.length > 0 ? `Already added for ${skipped.join(", ")}.` : "";
+  const limitedNote = limited.length > 0 ? `Pending job limit reached for ${limited.join(", ")}.` : "";
   const sheetError = failures.join(" ");
-  const sheetNote = [addedNote, skippedNote].filter(Boolean).join(" ") || "Saved in the database.";
+  const sheetNote = [addedNote, skippedNote, limitedNote].filter(Boolean).join(" ") || "Saved in the database.";
   return {
     sheets,
     failures,

@@ -425,8 +425,7 @@ async function loadWorkspace() {
   jobs = Array.isArray(data.jobs) ? data.jobs : [];
   date = dateInput.value || data.today;
   dateInput.value = date;
-  const pending = datedJobs().findIndex((job) => job.status === "pending");
-  jobIndex = pending < 0 ? 0 : pending;
+  jobIndex = 0;
   render();
 }
 
@@ -465,9 +464,7 @@ signOutButton.addEventListener("click", async () => {
 
 dateInput.addEventListener("change", () => {
   date = dateInput.value;
-  const dated = datedJobs();
-  const pending = dated.findIndex((job) => job.status === "pending");
-  jobIndex = pending < 0 ? 0 : pending;
+  jobIndex = 0;
   setError(generateError, "");
   saveNote.textContent = "";
   render();

@@ -65,7 +65,7 @@ export async function loadBidWorkspace(user: { id: string; name: string }): Prom
     ? await prisma.jobProfile.findMany({
         where: { profileId: { in: profileIds } },
         include: { jobUrl: true },
-        orderBy: { jobUrl: { addedAt: "asc" } },
+        orderBy: [{ jobUrl: { addedAt: "asc" } }, { id: "asc" }],
       })
     : [];
   const bannedKeys = new Set(

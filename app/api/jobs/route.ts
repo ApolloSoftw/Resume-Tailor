@@ -12,6 +12,7 @@ import {
 import { bannedCompanyFor, bannedCompanyMessage } from "@/lib/banned-companies";
 import { jobAddBlockedMessage, missingJobAddFields, missingJobField } from "@/lib/job-gather-fields";
 import { findDuplicateJob } from "@/lib/job-url-match";
+import { pendingSeekLimitBlock } from "@/lib/pending-seek-limit";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
 import { syncJobToSheets } from "@/lib/sync-job-sheets";
@@ -97,6 +98,10 @@ export async function POST(request: Request) {
     const companyToSave = alreadySaved?.company.trim() || companyName;
     const banned = await bannedCompanyFor(companyToSave);
     if (banned) return { blocked: bannedCompanyMessage(banned.name) };
+
+    const stackId = skill?.id || alreadySaved?.stack || "";
+    const seekBlock = await pendingSeekLimitBlock(auth.id, stackId, alreadySaved?.id);
+    if (seekBlock) return { blocked: seekBlock };
 
     let jobUrl = alreadySaved;
     if (jobUrl) {

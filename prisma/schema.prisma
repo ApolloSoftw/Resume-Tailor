@@ -93,6 +93,7 @@ model Profile {
   includeSummary    Boolean @default(true) @map("include_summary")
   techSkillPrompt   String  @default("") @map("tech_skill_prompt")
   includeTechSkills Boolean @default(true) @map("include_tech_skills")
+  pendingSeekLimit  Int?    @map("pending_seek_limit")
   enabled           Boolean @default(true)
   deletedStatus Boolean            @default(false) @map("deleted_status")
   techSkills    ProfileTechSkill[]
