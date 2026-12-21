@@ -211,7 +211,7 @@ export function GoogleDriveSettings() {
                   Choose folder
                 </button>
                 <button className={bordered} type="button" onClick={() => void startConnect(connection.id)}>
-                  Switch
+                  Reconnect
                 </button>
                 <button className={bordered} type="button" disabled={pending} onClick={() => void disconnect(connection)}>
                   Disconnect
