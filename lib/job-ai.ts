@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { apiKeyFor } from "@/lib/api-key";
 
 export type AiJobFacts = {
   platform: string;
@@ -108,10 +108,9 @@ export async function extractJobFacts(input: {
   pastedUrl: string;
   isPlatform: boolean;
   pageContext: string;
+  accountId?: string;
 }): Promise<{ facts: AiJobFacts | null; error: string | null }> {
-  const apiKey =
-    (await prisma.apiKey.findFirst({ where: { purpose: "jobgather" } })) ??
-    (await prisma.apiKey.findFirst({ where: { purpose: "job gather" } }));
+  const apiKey = await apiKeyFor("jobgather", input.accountId ?? "");
 
   if (!apiKey?.value || !apiKey.model) {
     return { facts: null, error: "No job gather API key is configured." };

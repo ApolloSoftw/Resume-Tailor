@@ -1,3 +1,4 @@
+import { adminAccountIdForProfile } from "@/lib/api-key";
 import { generateBidAnswer } from "@/lib/bid-answer";
 import { splitBidQuestions } from "@/lib/bid-questions";
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
@@ -72,6 +73,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const posting = await jobPostingText(url);
   const saved: Array<{ id: string; question: string; answer: string }> = [];
   let addedCost = 0;
+  const accountId = await adminAccountIdForProfile(bid.profileId);
 
   for (const question of questions) {
     const generated = await generateBidAnswer({
@@ -80,6 +82,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       company: bid.jobUrl.company,
       role: bid.jobUrl.role,
       posting,
+      accountId,
     });
     if ("error" in generated) {
       addedCost += generated.cost;
