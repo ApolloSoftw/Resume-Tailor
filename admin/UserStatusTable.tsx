@@ -17,7 +17,7 @@ export function UserStatusTable({ rows }: { rows: UserStatusRow[] }) {
     <section className="mt-10">
       <h2 className="font-serif text-2xl tracking-tight">Job gather and bid users</h2>
       <p className="mt-2 text-[#6d7b8a]">
-        Jobs gathered by each user, and the current bid status of the profiles they hold. Admin permission is not shown.
+        Jobs gathered by each user, and the bid status of the profiles they hold, for the selected dates. Admin permission is not shown.
       </p>
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
         <table className="w-full min-w-[56rem] text-left text-sm">

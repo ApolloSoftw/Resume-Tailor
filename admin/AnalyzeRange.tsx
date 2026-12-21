@@ -2,13 +2,21 @@
 
 import { useRouter } from "next/navigation";
 
-export function AnalyzeRange({ start, end }: { start: string; end: string }) {
+export function AnalyzeRange({
+  start,
+  end,
+  path = "/admin/analyze",
+}: {
+  start: string;
+  end: string;
+  path?: string;
+}) {
   const router = useRouter();
 
   function show(nextStart: string, nextEnd: string) {
     if (!nextStart || !nextEnd) return;
     const params = new URLSearchParams({ start: nextStart, end: nextEnd });
-    router.push(`/admin/analyze?${params.toString()}`);
+    router.push(`${path}?${params.toString()}`);
   }
 
   return (

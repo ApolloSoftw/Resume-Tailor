@@ -152,8 +152,6 @@ export function BidApplication({
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadingLetter, setDownloadingLetter] = useState(false);
-  const [openingSheet, setOpeningSheet] = useState(false);
-  const [sheetError, setSheetError] = useState("");
   const [generateError, setGenerateError] = useState("");
   const [answering, setAnswering] = useState(false);
   const [answerError, setAnswerError] = useState("");
@@ -194,8 +192,6 @@ export function BidApplication({
     setAnswerError("");
     setDownloading(false);
     setDownloadingLetter(false);
-    setOpeningSheet(false);
-    setSheetError("");
     setQuestion("");
     setChat([]);
     if (!currentJob?.id) return;
@@ -275,16 +271,14 @@ export function BidApplication({
           reason: status === "failed" ? reason.trim() : "",
         }),
       });
-      const data = (await response.json()) as { error?: string; date?: string };
+      const data = (await response.json()) as { error?: string };
       if (!response.ok) {
         setSaveNote(data.error || "Could not save this bid result.");
         return;
       }
       const savedReason = status === "failed" ? reason.trim() : "";
       setJobList((items) =>
-        items.map((item) =>
-          item.id === currentJob.id ? { ...item, status, reason: savedReason, date: data.date || item.date } : item,
-        ),
+        items.map((item) => (item.id === currentJob.id ? { ...item, status, reason: savedReason } : item)),
       );
       setReason(savedReason);
       setSaveNote("Saved");
@@ -368,29 +362,6 @@ export function BidApplication({
       setGenerateError("Could not download this cover letter.");
     } finally {
       setDownloadingLetter(false);
-    }
-  }
-
-  async function openProfileSheet() {
-    if (!person.id || openingSheet) return;
-    setOpeningSheet(true);
-    setSheetError("");
-    const popup = window.open("about:blank", "_blank");
-    try {
-      const response = await fetch(`/api/bid/profiles/${person.id}/sheet`);
-      const data = (await response.json().catch(() => ({}))) as { error?: string; url?: string };
-      if (!response.ok || !data.url) {
-        popup?.close();
-        setSheetError(data.error || "Could not open this Google Sheet.");
-        return;
-      }
-      if (popup) popup.location.href = data.url;
-      else window.open(data.url, "_blank", "noopener,noreferrer");
-    } catch {
-      popup?.close();
-      setSheetError("Could not open this Google Sheet.");
-    } finally {
-      setOpeningSheet(false);
     }
   }
 
@@ -495,17 +466,15 @@ export function BidApplication({
             <button
               type="button"
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={!person.id || openingSheet}
-              onClick={() => void openProfileSheet()}
+              disabled
             >
               <Icon>
                 <path d="M14 5h5v5" />
                 <path d="M19 5 10 14" />
                 <path d="M16 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4.5" />
               </Icon>
-              {openingSheet ? "Opening…" : "Google sheet"}
+              Google sheet
             </button>
-            {sheetError ? <p className="text-sm text-red-700">{sheetError}</p> : null}
           </div>
         </div>
 

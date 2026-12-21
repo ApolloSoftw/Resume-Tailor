@@ -12,7 +12,7 @@ export type ActivityRow = {
 
 const PAGE_SIZE = 10;
 
-export function ActivityHistory({ rows }: { rows: ActivityRow[] }) {
+export function ActivityHistory({ rows, rangeLabel }: { rows: ActivityRow[]; rangeLabel?: string }) {
   const [page, setPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -23,7 +23,9 @@ export function ActivityHistory({ rows }: { rows: ActivityRow[] }) {
     <section className="mt-12">
       <h2 className="font-serif text-2xl tracking-tight">History</h2>
       <p className="mt-2 text-[#6d7b8a]">
-        The latest 100 events: sign in, find a job, bid, or schedule an interview.
+        {rangeLabel
+          ? `The latest 100 events from ${rangeLabel}: sign in, find a job, bid, or schedule an interview.`
+          : "The latest 100 events: sign in, find a job, bid, or schedule an interview."}
       </p>
       <div className="mt-6 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
         <table className="w-full min-w-[44rem] text-left text-sm">

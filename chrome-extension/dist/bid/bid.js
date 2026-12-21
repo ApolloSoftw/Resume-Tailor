@@ -1,7 +1,6 @@
 const signOutButton = document.querySelector("#sign-out");
 const avatar = document.querySelector("#avatar");
 const openSheetButton = document.querySelector("#open-sheet");
-const sheetError = document.querySelector("#sheet-error");
 const loadError = document.querySelector("#load-error");
 const dateInput = document.querySelector("#date");
 const jobLink = document.querySelector("#job-link");
@@ -285,7 +284,7 @@ function render() {
   prevButton.disabled = jobIndex <= 0;
   nextButton.disabled = dated.length === 0 || jobIndex >= dated.length - 1;
   goButton.disabled = !job?.link;
-  openSheetButton.disabled = !profile?.id || busy;
+  openSheetButton.disabled = true;
 
   personal.replaceChildren();
   if (!profile) {
@@ -648,36 +647,13 @@ saveButton.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status, reason }),
     });
-    jobs = jobs.map((item) =>
-      item.id === job.id ? { ...item, status, reason, date: data.date || item.date } : item,
-    );
+    jobs = jobs.map((item) => (item.id === job.id ? { ...item, status, reason } : item));
     saveNote.textContent = "Saved";
   } catch (error) {
     saveNote.textContent = error instanceof Error ? error.message : "Could not save this bid result.";
   } finally {
     busy = false;
     saveButton.textContent = "Save";
-    render();
-  }
-});
-
-openSheetButton.addEventListener("click", async () => {
-  const profile = currentProfile();
-  if (!profile?.id || busy) return;
-  setError(sheetError, "");
-  openSheetButton.disabled = true;
-  openSheetButton.textContent = "Opening…";
-  const popup = window.open("about:blank", "_blank");
-  try {
-    const data = await api(session, `/api/bid/profiles/${profile.id}/sheet`);
-    if (!data.url) throw new Error("Could not open this Google Sheet.");
-    if (popup) popup.location.href = data.url;
-    else window.open(data.url, "_blank", "noopener,noreferrer");
-  } catch (error) {
-    popup?.close();
-    setError(sheetError, error instanceof Error ? error.message : "Could not open this Google Sheet.");
-  } finally {
-    openSheetButton.textContent = "Google sheet";
     render();
   }
 });

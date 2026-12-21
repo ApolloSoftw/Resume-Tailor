@@ -15,8 +15,10 @@ export type BidJob = {
 
 export type BidHistoryItem = {
   id: string;
-  date: string;
-  isoDate: string;
+  seekedDate: string;
+  seekedIsoDate: string;
+  submittedDate: string;
+  submittedIsoDate: string;
   company: string;
   role: string;
   jobLink: string;
@@ -625,7 +627,7 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const roleQuery = role.trim().toLowerCase();
   const textSearch = Boolean(companyQuery || roleQuery);
   const filtered = rows.filter((item) => {
-    if (!textSearch && date && item.isoDate !== date) return false;
+    if (!textSearch && date && item.seekedIsoDate !== date && item.submittedIsoDate !== date) return false;
     if (companyQuery && !item.company.toLowerCase().includes(companyQuery)) return false;
     if (roleQuery && !item.role.toLowerCase().includes(roleQuery)) return false;
     if (status && item.status !== status) return false;
@@ -755,10 +757,11 @@ function History({ items }: { items: BidHistoryItem[] }) {
         </select>
       </div>
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+        <table className="w-full min-w-[52rem] text-left text-sm">
           <thead className="border-b border-[#e6dfd4] text-[#6d7b8a]">
             <tr>
-              <th className="px-4 py-3 font-medium">Date</th>
+              <th className="px-4 py-3 font-medium whitespace-nowrap">Seeked date</th>
+              <th className="px-4 py-3 font-medium whitespace-nowrap">Submitted date</th>
               <th className="px-4 py-3 font-medium">Company</th>
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
@@ -770,7 +773,7 @@ function History({ items }: { items: BidHistoryItem[] }) {
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={7}>
+                <td className="px-4 py-6 text-[#6d7b8a]" colSpan={8}>
                   {rows.length === 0 ? "No applications yet." : "No applications match this search."}
                 </td>
               </tr>
@@ -784,7 +787,8 @@ function History({ items }: { items: BidHistoryItem[] }) {
                 const scheduling = schedulingId === item.id;
                 return (
                   <tr key={item.id} className="border-b border-[#f3eee7] last:border-b-0">
-                    <td className="px-4 py-3 whitespace-nowrap">{item.date}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{item.seekedDate}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{item.submittedDate || "—"}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <span>{item.company || "—"}</span>

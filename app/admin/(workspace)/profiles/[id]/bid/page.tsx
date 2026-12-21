@@ -17,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           orderBy: { bidDate: "desc" },
           include: {
             jobUrl: {
-              select: { company: true, role: true, platform: true, jobPlatformLink: true },
+              select: { company: true, role: true, platform: true, jobPlatformLink: true, addedAt: true },
             },
           },
         },
@@ -34,6 +34,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   ]);
   if (!profile || profile.deletedStatus) redirect("/admin/profiles");
 
+  function historyDate(value: Date) {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "America/New_York",
+    }).format(value);
+  }
+
+  function historyDateKey(value: Date) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(value);
+  }
+
   const jobs: BidJob[] = asWorkHistory(profile.workHistory).map((job) => ({
     role: job.role,
     company: job.company,
@@ -45,13 +58,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   const history: BidHistoryItem[] = profile.jobProfiles.map((bid) => ({
     id: bid.id,
-    date: new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "America/New_York",
-    }).format(bid.bidDate),
-    isoDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(bid.bidDate),
+    seekedDate: historyDate(bid.jobUrl.addedAt),
+    seekedIsoDate: historyDateKey(bid.jobUrl.addedAt),
+    submittedDate: bid.bidStatus === "pending" ? "" : historyDate(bid.bidDate),
+    submittedIsoDate: bid.bidStatus === "pending" ? "" : historyDateKey(bid.bidDate),
     company: bid.jobUrl.company,
     role: bid.jobUrl.role,
     jobLink: platformJobLink(bid.jobUrl),

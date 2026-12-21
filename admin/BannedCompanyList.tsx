@@ -7,11 +7,25 @@ export type BannedCompanyItem = {
   name: string;
 };
 
+const PAGE_SIZE = 10;
+
 const bordered =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+const pageButtonClass =
+  "inline-flex h-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-3 font-medium disabled:opacity-40";
+
+function sortCompanies(companies: BannedCompanyItem[]) {
+  return [...companies].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function pageForCompany(companies: BannedCompanyItem[], id: string) {
+  const index = companies.findIndex((item) => item.id === id);
+  return index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1;
+}
 
 export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[] }) {
   const [items, setItems] = useState(companies);
+  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -19,6 +33,10 @@ export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<BannedCompanyItem | null>(null);
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = items.slice(start, start + PAGE_SIZE);
 
   async function createCompany() {
     const name = draft.trim();
@@ -39,7 +57,10 @@ export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[
         setError(data.error || "Could not ban this company.");
         return;
       }
-      setItems((current) => [...current, data.company as BannedCompanyItem].sort((a, b) => a.name.localeCompare(b.name)));
+      const company = data.company as BannedCompanyItem;
+      const next = sortCompanies([...items, company]);
+      setItems(next);
+      setPage(pageForCompany(next, company.id));
       setDraft("");
       setAdding(false);
     } catch {
@@ -68,11 +89,10 @@ export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[
         setError(data.error || "Could not save this company.");
         return;
       }
-      setItems((current) =>
-        current
-          .map((item) => (item.id === id ? (data.company as BannedCompanyItem) : item))
-          .sort((a, b) => a.name.localeCompare(b.name)),
-      );
+      const company = data.company as BannedCompanyItem;
+      const next = sortCompanies(items.map((item) => (item.id === id ? company : item)));
+      setItems(next);
+      setPage(pageForCompany(next, company.id));
       setEditingId(null);
     } catch {
       setError("Network error. Please try again.");
@@ -157,7 +177,7 @@ export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[
             No banned companies yet.
           </li>
         ) : (
-          items.map((company) => (
+          pageItems.map((company) => (
             <li
               key={company.id}
               className="flex flex-col gap-3 rounded-2xl border border-[#e6dfd4] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -222,6 +242,35 @@ export function BannedCompanyList({ companies }: { companies: BannedCompanyItem[
           ))
         )}
       </ul>
+
+      <div className="mt-3 flex flex-col gap-3 text-sm text-[#3f4a55] sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          {items.length === 0
+            ? "0 banned companies"
+            : `${start + 1}–${start + pageItems.length} of ${items.length}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            Previous
+          </button>
+          <span className="tabular-nums">
+            {currentPage} / {pageCount}
+          </span>
+          <button
+            className={pageButtonClass}
+            type="button"
+            disabled={currentPage >= pageCount}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
 
       {removing ? (
         <div
