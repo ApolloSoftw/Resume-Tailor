@@ -123,6 +123,7 @@ async function ensureSheet(token: string, folderId: string, name: string, previo
 }
 
 async function writeSheetRows(token: string, spreadsheetId: string, rows: string[][], previousLength: number) {
+  await ensureSheetRows(token, spreadsheetId, Math.max(rows.length, previousLength, 1));
   await googleFetch(
     token,
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}${Math.max(rows.length, 1)}?valueInputOption=USER_ENTERED`,
@@ -151,6 +152,26 @@ async function sheetProperties(token: string, spreadsheetId: string) {
   };
 }
 
+async function ensureSheetRows(token: string, spreadsheetId: string, neededRows: number) {
+  const { sheetId, rowCount } = await sheetProperties(token, spreadsheetId);
+  const needed = Math.max(neededRows, 1);
+  if (rowCount >= needed) return;
+  await googleFetch(token, `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      requests: [
+        {
+          appendDimension: {
+            sheetId,
+            dimension: "ROWS",
+            length: needed - rowCount,
+          },
+        },
+      ],
+    }),
+  });
+}
+
 async function trimSheetRows(token: string, spreadsheetId: string, keepRows: number) {
   const { sheetId, rowCount } = await sheetProperties(token, spreadsheetId);
   const keep = Math.max(keepRows, 1);
@@ -175,6 +196,7 @@ async function trimSheetRows(token: string, spreadsheetId: string, keepRows: num
 }
 
 async function writeHeader(token: string, spreadsheetId: string) {
+  await ensureSheetRows(token, spreadsheetId, 1);
   await googleFetch(
     token,
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A1:${LAST_COLUMN}1?valueInputOption=RAW`,
@@ -325,6 +347,7 @@ export async function appendProfileJobSheet(
   const alreadyThere = sheetHasJob(rows, row);
   if (!alreadyThere) {
     const nextRow = rows.length + 1;
+    await ensureSheetRows(token, spreadsheetId, nextRow);
     await googleFetch(
       token,
       `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/A${nextRow}:${LAST_COLUMN}${nextRow}?valueInputOption=USER_ENTERED`,
@@ -353,6 +376,7 @@ export async function appendProfileJobSheet(
     await writeSheetRows(token, spreadsheetId, filledRows, filled.values?.length ?? 0);
   }
   await trimSheetRows(token, spreadsheetId, filledRows.length);
+  await ensureSheetRows(token, spreadsheetId, filledRows.length);
   await borderSheet(token, spreadsheetId, filledRows.length);
   return spreadsheetId;
 }
