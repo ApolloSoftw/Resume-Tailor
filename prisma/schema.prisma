@@ -173,6 +173,15 @@ model User {
   jobs         Job[]
 }
 
+model BannedCompany {
+  id        String   @id @default(cuid())
+  name      String
+  nameKey   String   @unique @map("name_key")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("banned_companies")
+}
+
 model JobUrl {
   id              String    @id @default(cuid())
   addedAt         DateTime  @default(now()) @map("added_date")

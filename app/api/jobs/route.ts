@@ -9,6 +9,7 @@ import {
   platformFromUrl,
   platformJobKey,
 } from "@/lib/job-check";
+import { bannedCompanyFor, bannedCompanyMessage } from "@/lib/banned-companies";
 import { jobAddBlockedMessage, missingJobAddFields, missingJobField } from "@/lib/job-gather-fields";
 import { findDuplicateJob } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
@@ -92,6 +93,10 @@ export async function POST(request: Request) {
       applicationLink: alreadySaved?.companyApplicationLink.trim() || savedOriginal,
     });
     if (missing.length > 0) return { blocked: jobAddBlockedMessage(missing) };
+
+    const companyToSave = alreadySaved?.company.trim() || companyName;
+    const banned = await bannedCompanyFor(companyToSave);
+    if (banned) return { blocked: bannedCompanyMessage(banned.name) };
 
     let jobUrl = alreadySaved;
     if (jobUrl) {

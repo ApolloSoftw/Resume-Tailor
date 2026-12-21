@@ -130,6 +130,14 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
       },
     );
     if ("error" in generated) {
+      if (generated.cost) {
+        const updated = await prisma.jobProfile.update({
+          where: { id },
+          data: { cost: { increment: generated.cost } },
+          select: { cost: true },
+        });
+        cost = updated.cost;
+      }
       return result(id, cost, "", "", generated.error, 502);
     }
     resumeJson = generated.json;
@@ -149,6 +157,14 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
       posting,
     });
     if ("error" in letter) {
+      if (letter.cost) {
+        const updated = await prisma.jobProfile.update({
+          where: { id },
+          data: { cost: { increment: letter.cost } },
+          select: { cost: true },
+        });
+        cost = updated.cost;
+      }
       return result(id, cost, resumeJson, "", letter.error, 502);
     }
     coverLetterJson = letter.json;

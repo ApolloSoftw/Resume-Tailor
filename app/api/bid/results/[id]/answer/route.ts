@@ -82,7 +82,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       posting,
     });
     if ("error" in generated) {
-      if (saved.length === 0) return NextResponse.json({ error: generated.error }, { status: 502 });
+      addedCost += generated.cost;
+      if (saved.length === 0) {
+        if (addedCost) {
+          await prisma.jobProfile.update({
+            where: { id },
+            data: { cost: { increment: addedCost } },
+          });
+        }
+        return NextResponse.json({ error: generated.error }, { status: 502 });
+      }
       break;
     }
     const row = await prisma.bidAnswer.create({

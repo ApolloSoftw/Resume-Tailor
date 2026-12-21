@@ -1,3 +1,4 @@
+import { companyNameKey } from "@/lib/banned-company-text";
 import { normalizeBidStatus, type BidStatus } from "@/lib/bid-status";
 import { canHoldProfiles } from "@/lib/profile-admin";
 import { asEducation, asWorkHistory, profileAddressLine } from "@/lib/profile-fields";
@@ -37,6 +38,8 @@ export type BidWorkspaceJob = {
   reason: string;
   resumeLink: string;
   coverLetterLink: string;
+  company: string;
+  bannedCompany: boolean;
 };
 
 export type BidWorkspace = {
@@ -65,6 +68,9 @@ export async function loadBidWorkspace(user: { id: string; name: string }): Prom
         orderBy: { bidDate: "asc" },
       })
     : [];
+  const bannedKeys = new Set(
+    (await prisma.bannedCompany.findMany({ select: { nameKey: true } })).map((company) => company.nameKey),
+  );
 
   return {
     userName: user.name,
@@ -90,6 +96,8 @@ export async function loadBidWorkspace(user: { id: string; name: string }): Prom
       reason: bid.reason,
       resumeLink: bid.resumeJson.trim() ? "saved" : "",
       coverLetterLink: bid.coverLetterJson.trim() ? `/api/bid/results/${bid.id}/cover-letter` : "",
+      company: bid.jobUrl.company,
+      bannedCompany: bannedKeys.has(companyNameKey(bid.jobUrl.company)),
     })),
   };
 }

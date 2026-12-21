@@ -46,7 +46,7 @@ function parseFacts(content: string): AiJobFacts | null {
 function modelCandidates(model: string) {
   const trimmed = model.trim();
   const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([trimmed, slug])];
+  return [...new Set([slug, trimmed])];
 }
 
 async function complete(model: string, apiKey: string, prompt: string): Promise<ChatResult> {
@@ -60,7 +60,7 @@ async function complete(model: string, apiKey: string, prompt: string): Promise<
   ];
 
   const attempts: Record<string, unknown>[] = [
-    { temperature: 0, max_completion_tokens: 700, response_format: { type: "json_object" } },
+    { max_completion_tokens: 700, response_format: { type: "json_object" } },
     { max_completion_tokens: 700 },
   ];
 

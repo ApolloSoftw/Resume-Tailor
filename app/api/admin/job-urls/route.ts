@@ -1,4 +1,5 @@
 import { parseAdminJobUrlInput, serializeAdminJobUrls, serializeOneAdminJobUrl } from "@/lib/admin-job-url";
+import { bannedCompanyFor, bannedCompanyMessage } from "@/lib/banned-companies";
 import { recordActivity, jobActivityDetail } from "@/lib/activity";
 import { findDuplicateJob } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
@@ -50,6 +51,11 @@ export async function POST(request: Request) {
       : null);
   if (duplicate) {
     return NextResponse.json({ error: "That job URL is already saved." }, { status: 409 });
+  }
+
+  const banned = await bannedCompanyFor(parsed.data.company);
+  if (banned) {
+    return NextResponse.json({ error: bannedCompanyMessage(banned.name) }, { status: 400 });
   }
 
   const job = await prisma.jobUrl.create({

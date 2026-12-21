@@ -9,6 +9,7 @@ import {
   type SignedInJob,
 } from "@/lib/job-check";
 import { techSkillForRole } from "@/lib/job-skill-match";
+import { bannedCompanyFor, bannedCompanyMessage } from "@/lib/banned-companies";
 import { findDuplicateJob, savedJobStatus } from "@/lib/job-url-match";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -68,14 +69,16 @@ export async function POST(request: Request) {
     const company = await companyOnSavedJob(existing, pageCompany);
     const saved = savedJobStatus({ ...existing, company }, url);
     const stored = skills.find((skill) => skill.id === existing.stack);
-    return NextResponse.json({
-      ...saved,
-      techStack: stored ? [stored.name] : [],
-      techSkillId: stored?.id ?? "",
-      reviewRequired: false,
-      reviewReason: "",
-      employerCandidates: [],
-    });
+    return NextResponse.json(
+      await withBannedCompany({
+        ...saved,
+        techStack: stored ? [stored.name] : [],
+        techSkillId: stored?.id ?? "",
+        reviewRequired: false,
+        reviewReason: "",
+        employerCandidates: [],
+      }),
+    );
   }
 
   const originalJobPost = typeof body.originalJobPost === "string" ? body.originalJobPost.slice(0, 2000) : "";
@@ -96,15 +99,28 @@ export async function POST(request: Request) {
     const company = await companyOnSavedJob(match, pageCompany);
     const saved = savedJobStatus({ ...match, company }, url);
     const stored = skills.find((skill) => skill.id === match.stack);
-    return NextResponse.json({
-      ...saved,
-      techStack: stored ? [stored.name] : [],
-      techSkillId: stored?.id ?? "",
-      reviewRequired: false,
-      reviewReason: "",
-      employerCandidates: [],
-    });
+    return NextResponse.json(
+      await withBannedCompany({
+        ...saved,
+        techStack: stored ? [stored.name] : [],
+        techSkillId: stored?.id ?? "",
+        reviewRequired: false,
+        reviewReason: "",
+        employerCandidates: [],
+      }),
+    );
   }
 
-  return NextResponse.json({ ...checked, duplicate: false, jobId: null });
+  return NextResponse.json(await withBannedCompany({ ...checked, duplicate: false, jobId: null }));
+}
+
+async function withBannedCompany<T extends { company?: string; notice?: string }>(payload: T) {
+  const company = payload.company?.trim() || "";
+  const banned = company ? await bannedCompanyFor(company) : null;
+  if (!banned) return { ...payload, bannedCompany: false };
+  return {
+    ...payload,
+    bannedCompany: true,
+    notice: bannedCompanyMessage(banned.name),
+  };
 }
