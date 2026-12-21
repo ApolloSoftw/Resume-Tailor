@@ -17,7 +17,7 @@ export function ProfileBidTable({ profiles }: { profiles: ProfileBidCounts[] }) 
     <section className="mt-10">
       <h2 className="font-serif text-2xl tracking-tight">Bid status by profile</h2>
       <p className="mt-2 text-[#6d7b8a]">
-        Current bid status for every application, counted once per profile.
+        Bid status for applications in the selected dates, counted once per profile.
       </p>
       <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e6dfd4] bg-white">
         <table className="w-full min-w-[40rem] text-left text-sm">
