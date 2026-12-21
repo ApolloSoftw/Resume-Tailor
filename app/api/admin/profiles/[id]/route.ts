@@ -30,6 +30,7 @@ export async function PATCH(
     techSkillIds?: string[];
     resumeStyleId?: string | null;
     coverLetterStyleId?: string | null;
+    pendingSeekLimit?: number | null;
   };
 
   if (body.deleted === true) {
@@ -87,6 +88,30 @@ export async function PATCH(
       resumeStyleId: profile.resumeStyle?.id ?? null,
       resumeStyleName: profile.resumeStyle?.name ?? null,
     });
+  }
+
+  if ("pendingSeekLimit" in body) {
+    const raw = body.pendingSeekLimit;
+    let pendingSeekLimit: number | null = null;
+    if (raw !== null) {
+      if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0 || raw > 100000) {
+        return NextResponse.json(
+          { error: "Enter a whole number of 0 or more for the pending job limit." },
+          { status: 400 },
+        );
+      }
+      pendingSeekLimit = raw;
+    }
+    const existing = await prisma.profile.findUnique({ where: { id }, select: { id: true, deletedStatus: true } });
+    if (!existing || existing.deletedStatus) {
+      return NextResponse.json({ error: "That profile was not found." }, { status: 404 });
+    }
+    const profile = await prisma.profile.update({
+      where: { id },
+      data: { pendingSeekLimit },
+      select: { pendingSeekLimit: true },
+    });
+    return NextResponse.json({ pendingSeekLimit: profile.pendingSeekLimit });
   }
 
   if ("coverLetterStyleId" in body) {

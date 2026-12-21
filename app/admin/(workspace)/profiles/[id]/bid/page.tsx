@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         resumeStyle: { select: { id: true, name: true } },
         coverLetterStyle: { select: { id: true, name: true } },
         jobProfiles: {
-          orderBy: { bidDate: "desc" },
+          orderBy: [{ jobUrl: { addedAt: "asc" } }, { id: "asc" }],
           include: {
             jobUrl: {
               select: { company: true, role: true, platform: true, jobPlatformLink: true, addedAt: true },
@@ -56,21 +56,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prompt: job.prompt,
   }));
 
-  const history: BidHistoryItem[] = profile.jobProfiles.map((bid) => ({
-    id: bid.id,
-    seekedDate: historyDate(bid.jobUrl.addedAt),
-    seekedIsoDate: historyDateKey(bid.jobUrl.addedAt),
-    submittedDate: bid.bidStatus === "pending" ? "" : historyDate(bid.bidDate),
-    submittedIsoDate: bid.bidStatus === "pending" ? "" : historyDateKey(bid.bidDate),
-    company: bid.jobUrl.company,
-    role: bid.jobUrl.role,
-    jobLink: platformJobLink(bid.jobUrl),
-    status: normalizeBidStatus(bid.bidStatus),
-    resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
-    coverLetterLink: bid.coverLetterJson.trim() ? `/api/admin/bids/${bid.id}/cover-letter` : "",
-    resumePdfLink: bid.resumePdfLink,
-    cost: bid.cost,
-  }));
+  const history: BidHistoryItem[] = [...profile.jobProfiles]
+    .sort((left, right) => left.jobUrl.addedAt.getTime() - right.jobUrl.addedAt.getTime() || left.id.localeCompare(right.id))
+    .map((bid) => ({
+      id: bid.id,
+      seekedDate: historyDate(bid.jobUrl.addedAt),
+      seekedIsoDate: historyDateKey(bid.jobUrl.addedAt),
+      submittedDate: bid.bidStatus === "pending" ? "" : historyDate(bid.bidDate),
+      submittedIsoDate: bid.bidStatus === "pending" ? "" : historyDateKey(bid.bidDate),
+      company: bid.jobUrl.company,
+      role: bid.jobUrl.role,
+      jobLink: platformJobLink(bid.jobUrl),
+      status: normalizeBidStatus(bid.bidStatus),
+      resumeLink: bid.resumeJson.trim() ? `/api/admin/bids/${bid.id}/resume` : "",
+      coverLetterLink: bid.coverLetterJson.trim() ? `/api/admin/bids/${bid.id}/cover-letter` : "",
+      resumePdfLink: bid.resumePdfLink,
+      cost: bid.cost,
+    }));
 
   const styleOptions: ResumeStyleOption[] = styles.map((style) => ({
     id: style.id,
@@ -106,6 +108,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         includeSummary: profile.includeSummary,
         techSkillPrompt: profile.techSkillPrompt,
         includeTechSkills: profile.includeTechSkills,
+        pendingSeekLimit: profile.pendingSeekLimit,
+        pendingCount: history.filter((item) => item.status === "pending").length,
         jobs,
         history,
       }}

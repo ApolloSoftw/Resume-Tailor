@@ -53,6 +53,8 @@ export type BidProfile = {
   includeSummary: boolean;
   techSkillPrompt: string;
   includeTechSkills: boolean;
+  pendingSeekLimit: number | null;
+  pendingCount: number;
   jobs: BidJob[];
   history: BidHistoryItem[];
 };
@@ -93,6 +95,12 @@ export function ProfileBid({
   const [coverStyleName, setCoverStyleName] = useState(profile.coverLetterStyleName);
   const [coverStyleError, setCoverStyleError] = useState("");
   const [savingCoverStyle, setSavingCoverStyle] = useState(false);
+  const [pendingSeekLimit, setPendingSeekLimit] = useState(profile.pendingSeekLimit);
+  const [limitInput, setLimitInput] = useState(
+    profile.pendingSeekLimit == null ? "" : String(profile.pendingSeekLimit),
+  );
+  const [pendingCount, setPendingCount] = useState(profile.pendingCount);
+  const [savingLimit, setSavingLimit] = useState(false);
 
   async function save() {
     setSaving(true);
@@ -209,6 +217,42 @@ export function ProfileBid({
     }
   }
 
+  async function saveLimit() {
+    const trimmed = limitInput.trim();
+    let nextLimit: number | null = null;
+    if (trimmed) {
+      if (!/^\d+$/.test(trimmed)) {
+        setError("Enter a whole number of 0 or more for the pending job limit.");
+        setNotice("");
+        return;
+      }
+      nextLimit = Number(trimmed);
+    }
+    setSavingLimit(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/admin/profiles/${profile.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingSeekLimit: nextLimit }),
+      });
+      const data = (await response.json()) as { error?: string; pendingSeekLimit?: number | null };
+      if (!response.ok) {
+        setError(data.error || "Could not save the pending job limit.");
+        return;
+      }
+      const saved = data.pendingSeekLimit ?? null;
+      setPendingSeekLimit(saved);
+      setLimitInput(saved == null ? "" : String(saved));
+      setNotice("Pending job limit saved.");
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSavingLimit(false);
+    }
+  }
+
   return (
     <section>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -276,11 +320,47 @@ export function ProfileBid({
         linkedinUrl={profile.linkedinUrl}
       />
 
+      {historyOpen ? (
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-sm font-medium">
+              Pending jobs: {pendingCount}
+              {pendingSeekLimit != null ? ` / ${pendingSeekLimit}` : ""}
+            </p>
+            <label className="mt-2 block text-sm" htmlFor="pending-seek-limit">
+              Pending job limit
+            </label>
+            <input
+              id="pending-seek-limit"
+              className="mt-1 w-36 rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
+              inputMode="numeric"
+              placeholder="No limit"
+              value={limitInput}
+              onChange={(event) => setLimitInput(event.target.value)}
+            />
+          </div>
+          <button
+            className={bordered}
+            type="button"
+            disabled={savingLimit}
+            onClick={() => void saveLimit()}
+          >
+            {savingLimit ? "Saving…" : "Save limit"}
+          </button>
+          <p className="text-sm text-[#6d7b8a] sm:pb-2">
+            Leave the limit blank to allow any number of pending jobs.
+          </p>
+        </div>
+      ) : null}
+
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
       {notice ? <p className="mt-4 text-sm text-[#3f4a55]">{notice}</p> : null}
 
       {historyOpen ? (
-        <History items={profile.history} />
+        <History
+          items={profile.history}
+          onLeftPending={() => setPendingCount((current) => Math.max(0, current - 1))}
+        />
       ) : (
         <div className="mt-8 space-y-5">
           <section className="rounded-2xl border border-[#e6dfd4] bg-white p-6">
@@ -611,7 +691,7 @@ function ContactLine({
 
 const PAGE_SIZE = 10;
 
-function History({ items }: { items: BidHistoryItem[] }) {
+function History({ items, onLeftPending }: { items: BidHistoryItem[]; onLeftPending: () => void }) {
   const [rows, setRows] = useState(items);
   const [schedulingId, setSchedulingId] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
@@ -627,7 +707,7 @@ function History({ items }: { items: BidHistoryItem[] }) {
   const roleQuery = role.trim().toLowerCase();
   const textSearch = Boolean(companyQuery || roleQuery);
   const filtered = rows.filter((item) => {
-    if (!textSearch && date && item.seekedIsoDate !== date && item.submittedIsoDate !== date) return false;
+    if (!textSearch && date && item.seekedIsoDate !== date) return false;
     if (companyQuery && !item.company.toLowerCase().includes(companyQuery)) return false;
     if (roleQuery && !item.role.toLowerCase().includes(roleQuery)) return false;
     if (status && item.status !== status) return false;
@@ -677,6 +757,7 @@ function History({ items }: { items: BidHistoryItem[] }) {
             : row,
         ),
       );
+      if (item.status === "pending") onLeftPending();
     } catch {
       setDownloadError("Could not schedule this interview.");
     } finally {
