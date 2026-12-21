@@ -1,7 +1,7 @@
+import { apiKeyFor } from "@/lib/api-key";
 import { loadPlatformJob } from "@/lib/job-platform";
 import { safeFetch } from "@/lib/employer/network";
 import type { EducationItem, WorkHistoryItem } from "@/lib/profile-fields";
-import { prisma } from "@/lib/prisma";
 
 export type ResumeCandidate = {
   name: string;
@@ -287,10 +287,12 @@ async function complete(model: string, apiKey: string, prompt: string) {
   return { error: lastError, cost: billed };
 }
 
-export async function generateTailoredResume(candidate: ResumeCandidate, job: { url: string; company: string; role: string; posting: string }) {
-  const apiKey =
-    (await prisma.apiKey.findFirst({ where: { purpose: "resume" } })) ??
-    (await prisma.apiKey.findFirst({ where: { purpose: "Resume" } }));
+export async function generateTailoredResume(
+  candidate: ResumeCandidate,
+  job: { url: string; company: string; role: string; posting: string },
+  accountId = "",
+) {
+  const apiKey = await apiKeyFor("resume", accountId);
   if (!apiKey?.value || !apiKey.model) {
     return { error: "No resume API key is configured." as const, cost: 0 };
   }

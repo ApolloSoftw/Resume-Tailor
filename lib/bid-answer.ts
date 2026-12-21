@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { apiKeyFor } from "@/lib/api-key";
 import { resumeCost, roundCost } from "@/lib/resume-generate";
 
 type Usage = {
@@ -78,10 +78,9 @@ export async function generateBidAnswer(input: {
   company: string;
   role: string;
   posting: string;
+  accountId?: string;
 }) {
-  const apiKey =
-    (await prisma.apiKey.findFirst({ where: { purpose: "QA" } })) ??
-    (await prisma.apiKey.findFirst({ where: { purpose: "qa" } }));
+  const apiKey = await apiKeyFor("QA", input.accountId ?? "");
   if (!apiKey?.value || !apiKey.model) {
     return { error: "No QA API key is configured." as const, cost: 0 };
   }

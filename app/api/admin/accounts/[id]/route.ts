@@ -62,6 +62,7 @@ export async function DELETE(
 
   const { id } = await context.params;
   try {
+    await prisma.apiKey.deleteMany({ where: { accountId: id } });
     await prisma.account.delete({ where: { id } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

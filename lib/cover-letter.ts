@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { apiKeyFor } from "@/lib/api-key";
 import { resumeCost, roundCost } from "@/lib/resume-generate";
 
 type Usage = {
@@ -92,10 +92,9 @@ export async function generateCoverLetter(input: {
   company: string;
   role: string;
   posting: string;
+  accountId?: string;
 }) {
-  const apiKey =
-    (await prisma.apiKey.findFirst({ where: { purpose: "resume" } })) ??
-    (await prisma.apiKey.findFirst({ where: { purpose: "Resume" } }));
+  const apiKey = await apiKeyFor("resume", input.accountId ?? "");
   if (!apiKey?.value || !apiKey.model) {
     return { error: "No resume API key is configured." as const, cost: 0 };
   }

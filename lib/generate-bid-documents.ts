@@ -1,3 +1,4 @@
+import { adminAccountIdForProfile } from "@/lib/api-key";
 import { withLock } from "@/lib/async-lock";
 import { generateCoverLetter } from "@/lib/cover-letter";
 import { asEducation, asWorkHistory, profilePlace } from "@/lib/profile-fields";
@@ -103,6 +104,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
 
   const posting = await jobPostingText(url);
   const profile = bid.profile;
+  const accountId = await adminAccountIdForProfile(profile.id);
   let cost = bid.cost;
 
   if (!resumeJson) {
@@ -128,6 +130,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
         role: bid.jobUrl.role,
         posting,
       },
+      accountId,
     );
     if ("error" in generated) {
       if (generated.cost) {
@@ -155,6 +158,7 @@ async function generateOne(id: string): Promise<BidDocumentResult> {
       company: bid.jobUrl.company,
       role: bid.jobUrl.role,
       posting,
+      accountId,
     });
     if ("error" in letter) {
       if (letter.cost) {

@@ -17,9 +17,11 @@ model ApiKey {
   id        String @id @default(cuid())
   purpose   String
   profileId String @default("") @map("profileID")
+  accountId String @default("") @map("account_id")
   model     String
   value     String
 
+  @@unique([accountId, purpose])
   @@map("apikey")
 }
 
