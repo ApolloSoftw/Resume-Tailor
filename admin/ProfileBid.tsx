@@ -321,35 +321,33 @@ export function ProfileBid({
       />
 
       {historyOpen ? (
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-sm font-medium">
-              Pending jobs: {pendingCount}
-              {pendingSeekLimit != null ? ` / ${pendingSeekLimit}` : ""}
-            </p>
-            <label className="mt-2 block text-sm" htmlFor="pending-seek-limit">
-              Pending job limit
-            </label>
-            <input
-              id="pending-seek-limit"
-              className="mt-1 w-36 rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
-              inputMode="numeric"
-              placeholder="No limit"
-              value={limitInput}
-              onChange={(event) => setLimitInput(event.target.value)}
-            />
-          </div>
+        <div className="mt-6 flex flex-nowrap items-center gap-3 overflow-x-auto">
+          <p className="shrink-0 text-sm font-medium whitespace-nowrap">
+            Pending jobs: {pendingCount}
+            {pendingSeekLimit != null ? ` / ${pendingSeekLimit}` : ""}
+          </p>
+          <p className="shrink-0 text-sm whitespace-nowrap text-[#3f4a55]">
+            Pending job limit: {pendingSeekLimit == null ? "No limit" : pendingSeekLimit}
+          </p>
+          <label className="sr-only" htmlFor="pending-seek-limit">
+            Pending job limit
+          </label>
+          <input
+            id="pending-seek-limit"
+            className="w-28 shrink-0 rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]"
+            inputMode="numeric"
+            placeholder="No limit"
+            value={limitInput}
+            onChange={(event) => setLimitInput(event.target.value)}
+          />
           <button
-            className={bordered}
+            className={`${bordered} shrink-0`}
             type="button"
             disabled={savingLimit}
             onClick={() => void saveLimit()}
           >
             {savingLimit ? "Saving…" : "Save limit"}
           </button>
-          <p className="text-sm text-[#6d7b8a] sm:pb-2">
-            Leave the limit blank to allow any number of pending jobs.
-          </p>
         </div>
       ) : null}
 
