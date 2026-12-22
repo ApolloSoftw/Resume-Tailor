@@ -244,7 +244,7 @@ async function extractResumeTheme(bytes: Buffer): Promise<ResumeTheme> {
       headingColor,
       bodySize: clamp(bodySize, 8, 13),
       bodyColor,
-      headerAlign: headerCentered(name, viewport.width) ? "center" : "left",
+      headerAlign: headerCentered(name, viewport.width) ? "center" as const : "left" as const,
       headerRuleColor: headerRule?.color ?? nameColor,
       headerRuleWidth: headerRule ? clamp(headerRule.width, 0.4, 3) : 0,
       sectionRuleColor: sectionRule?.color ?? null,
