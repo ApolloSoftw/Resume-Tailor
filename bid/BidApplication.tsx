@@ -46,10 +46,15 @@ export type BidProfile = {
   }>;
 };
 
+function firstOpenIndex(jobs: BidJob[], day: string) {
+  const index = jobs.filter((job) => job.date === day).findIndex((job) => job.status === "pending");
+  return index < 0 ? 0 : index;
+}
+
 function openingSelection(jobs: BidJob[], today: string) {
   const open = jobs.find((job) => job.status === "pending");
   const day = open?.date ?? today;
-  return { day, index: 0 };
+  return { day, index: firstOpenIndex(jobs, day) };
 }
 
 function initials(name: string) {
@@ -484,7 +489,7 @@ export function BidApplication({
                 const next = event.target.value;
                 if (!next) return;
                 setDate(next);
-                setJobIndex(0);
+                setJobIndex(firstOpenIndex(jobList, next));
               }}
             />
           </label>
