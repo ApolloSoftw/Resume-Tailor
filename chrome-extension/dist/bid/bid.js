@@ -84,6 +84,21 @@ function datedJobs() {
   return jobs.filter((job) => job.date === date);
 }
 
+function firstOpenIndex(day) {
+  const index = jobs.filter((job) => job.date === day).findIndex((job) => job.status === "pending");
+  return index < 0 ? 0 : index;
+}
+
+function showDate(next) {
+  if (!next) return;
+  date = next;
+  dateInput.value = next;
+  jobIndex = firstOpenIndex(next);
+  setError(generateError, "");
+  saveNote.textContent = "";
+  render();
+}
+
 function currentJob() {
   const dated = datedJobs();
   if (dated.length === 0) return null;
@@ -425,7 +440,7 @@ async function loadWorkspace() {
   jobs = Array.isArray(data.jobs) ? data.jobs : [];
   date = dateInput.value || data.today;
   dateInput.value = date;
-  jobIndex = 0;
+  jobIndex = firstOpenIndex(date);
   render();
 }
 
@@ -463,11 +478,11 @@ signOutButton.addEventListener("click", async () => {
 });
 
 dateInput.addEventListener("change", () => {
-  date = dateInput.value;
-  jobIndex = 0;
-  setError(generateError, "");
-  saveNote.textContent = "";
-  render();
+  showDate(dateInput.value);
+});
+
+dateInput.addEventListener("blur", () => {
+  if (dateInput.value && dateInput.value === date) showDate(dateInput.value);
 });
 
 prevButton.addEventListener("click", () => {
