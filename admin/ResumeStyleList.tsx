@@ -17,8 +17,13 @@ export type ResumeStyleItem = {
   updatedAt: string;
 };
 
+const PAGE_SIZE = 6;
+
 const bordered =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-[#e3dcd2] bg-white px-3 py-2 text-sm font-medium disabled:opacity-60";
+
+const pageButtonClass =
+  "inline-flex h-8 items-center justify-center rounded-lg border border-[#e3dcd2] bg-white px-3 font-medium disabled:opacity-40";
 
 const fieldClass =
   "w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
@@ -99,6 +104,7 @@ function StyleCollection({
   styles: ResumeStyleItem[];
 }) {
   const [items, setItems] = useState(styles);
+  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftFile, setDraftFile] = useState<File | null>(null);
@@ -109,6 +115,10 @@ function StyleCollection({
   const [editKey, setEditKey] = useState(0);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<"add" | "save" | "delete" | null>(null);
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = items.slice(start, start + PAGE_SIZE);
 
   function startEdit(style: ResumeStyleItem) {
     setError("");
@@ -145,7 +155,11 @@ function StyleCollection({
         setError(data.error || "Could not add this style.");
         return;
       }
-      setItems((current) => [...current, data.style as ResumeStyleItem]);
+      setItems((current) => {
+        const next = [...current, data.style as ResumeStyleItem];
+        setPage(Math.ceil(next.length / PAGE_SIZE));
+        return next;
+      });
       closeAdd();
     } catch {
       setError("Network error. Please try again.");
@@ -253,7 +267,7 @@ function StyleCollection({
         <p className="mt-8 text-sm text-[#6d7b8a]">{empty}</p>
       ) : (
         <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((style) => (
+          {pageItems.map((style) => (
             <li key={style.id} className="overflow-hidden rounded-2xl border border-[#e6dfd4] bg-white">
               <FirstPage
                 name={style.name}
@@ -324,6 +338,34 @@ function StyleCollection({
           ))}
         </ul>
       )}
+      {items.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-3 text-sm text-[#3f4a55] sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            {start + 1}–{start + pageItems.length} of {items.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              className={pageButtonClass}
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Previous
+            </button>
+            <span className="tabular-nums">
+              {currentPage} / {pageCount}
+            </span>
+            <button
+              className={pageButtonClass}
+              type="button"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
