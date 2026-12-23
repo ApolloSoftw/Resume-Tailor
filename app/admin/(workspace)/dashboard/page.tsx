@@ -1,7 +1,6 @@
 import { ActivityHistory, type ActivityRow } from "@/admin/ActivityHistory";
 import { AnalyzeRange } from "@/admin/AnalyzeRange";
 import { BidStatusChart, type ProfileBidCounts } from "@/admin/BidStatusChart";
-import { ProfileBidTable } from "@/admin/ProfileBidTable";
 import { UserStatusTable, type UserStatusRow } from "@/admin/UserStatusTable";
 import { HISTORY_LIMIT } from "@/lib/activity";
 import { asPermissions } from "@/lib/account-permissions";
@@ -41,7 +40,7 @@ export default async function DashboardPage({
       select: {
         id: true,
         name: true,
-        jobProfiles: { where: bidInRange, select: { bidStatus: true } },
+        jobProfiles: { where: bidInRange, select: { bidStatus: true, cost: true } },
       },
     }),
     prisma.account.findMany({
@@ -59,7 +58,7 @@ export default async function DashboardPage({
                 name: true,
                 deletedStatus: true,
                 enabled: true,
-                jobProfiles: { where: bidInRange, select: { bidStatus: true } },
+                jobProfiles: { where: bidInRange, select: { bidStatus: true, cost: true } },
               },
             },
           },
@@ -84,6 +83,7 @@ export default async function DashboardPage({
     id: profile.id,
     name: profile.name,
     ...countBidStatuses(profile.jobProfiles.map((bid) => bid.bidStatus)),
+    cost: roundCost(profile.jobProfiles.reduce((sum, bid) => sum + bid.cost, 0)),
   }));
   const userRows: UserStatusRow[] = accounts.flatMap((account) => {
     const roles = workRoles(account.permission);
@@ -91,7 +91,7 @@ export default async function DashboardPage({
     const held = account.profiles
       .map((hold) => hold.profile)
       .filter((profile) => !profile.deletedStatus && profile.enabled);
-    const bids = held.flatMap((profile) => profile.jobProfiles.map((bid) => bid.bidStatus));
+    const heldBids = held.flatMap((profile) => profile.jobProfiles);
     return [
       {
         id: account.id,
@@ -99,7 +99,8 @@ export default async function DashboardPage({
         roles: roles.join(", "),
         profiles: held.map((profile) => profile.name).join(", ") || "—",
         gathered: gatheredByUser.get(account.id) ?? 0,
-        ...countBidStatuses(bids),
+        ...countBidStatuses(heldBids.map((bid) => bid.bidStatus)),
+        cost: roundCost(heldBids.reduce((sum, bid) => sum + bid.cost, 0)),
       },
     ];
   });
@@ -120,7 +121,6 @@ export default async function DashboardPage({
       </p>
       <AnalyzeRange start={startKey} end={endKey} path="/admin/dashboard" />
       <UserStatusTable rows={userRows} />
-      <ProfileBidTable profiles={profileRows} />
       <BidStatusChart profiles={profileRows} />
       <ActivityHistory key={`${startKey}:${endKey}`} rows={history} rangeLabel={rangeLabel} />
     </section>
@@ -138,6 +138,10 @@ function workRoles(permission: unknown) {
     if (permissionName === "bid") roles.push("Bid");
   }
   return roles;
+}
+
+function roundCost(value: number) {
+  return Math.round(value * 1_000_000) / 1_000_000;
 }
 
 function formatWhen(value: Date) {

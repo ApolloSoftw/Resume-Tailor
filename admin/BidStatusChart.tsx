@@ -7,6 +7,7 @@ export type ProfileBidCounts = {
   failed: number;
   expired: number;
   interview: number;
+  cost: number;
 };
 
 const SERIES = [
