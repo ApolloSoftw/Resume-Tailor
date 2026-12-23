@@ -2,12 +2,13 @@ import { ProfileBid, type BidHistoryItem, type BidJob, type ResumeStyleOption } 
 import { normalizeBidStatus } from "@/lib/bid-status";
 import { asWorkHistory } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
+import { newYorkDateKey } from "@/lib/new-york-day";
 import { platformJobLink } from "@/lib/resume-job-link";
 import { redirect } from "next/navigation";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [profile, styles, coverLetterStyles] = await Promise.all([
+  const [profile, styles, coverLetterStyles, styleProfiles] = await Promise.all([
     prisma.profile.findUnique({
       where: { id },
       include: {
@@ -30,6 +31,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.coverLetterStyle.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, driveFileId: true, updatedAt: true },
+    }),
+    prisma.profile.findMany({
+      where: { deletedStatus: false },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, enabled: true, resumeStyleId: true, coverLetterStyleId: true },
     }),
   ]);
   if (!profile || profile.deletedStatus) redirect("/admin/profiles");
@@ -79,16 +85,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     name: style.name,
     hasFile: style.driveFileId !== "",
     updatedAt: style.updatedAt.toISOString(),
+    profiles: styleProfiles
+      .filter((item) => item.resumeStyleId === style.id)
+      .map((item) => ({ id: item.id, name: item.name, enabled: item.enabled })),
   }));
   const coverLetterStyleOptions: ResumeStyleOption[] = coverLetterStyles.map((style) => ({
     id: style.id,
     name: style.name,
     hasFile: style.driveFileId !== "",
     updatedAt: style.updatedAt.toISOString(),
+    profiles: styleProfiles
+      .filter((item) => item.coverLetterStyleId === style.id)
+      .map((item) => ({ id: item.id, name: item.name, enabled: item.enabled })),
   }));
 
   return (
     <ProfileBid
+      today={newYorkDateKey()}
       styles={styleOptions}
       coverLetterStyles={coverLetterStyleOptions}
       profile={{

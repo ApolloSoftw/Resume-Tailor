@@ -29,11 +29,18 @@ export type BidHistoryItem = {
   cost: number;
 };
 
+export type StyleProfileUse = {
+  id: string;
+  name: string;
+  enabled: boolean;
+};
+
 export type ResumeStyleOption = {
   id: string;
   name: string;
   hasFile: boolean;
   updatedAt: string;
+  profiles: StyleProfileUse[];
 };
 
 export type BidProfile = {
@@ -65,14 +72,24 @@ const bordered =
 const fieldClass =
   "mt-2 w-full rounded-lg border border-[#e3dcd2] px-3 py-2 text-sm outline-none focus:border-[#e87722]";
 
+const STYLE_PAGE_SIZE = 6;
+
+function stylePageFor(styles: ResumeStyleOption[], styleId: string | null) {
+  const index = styles.findIndex((style) => style.id === styleId);
+  if (index < 0) return 1;
+  return Math.floor(index / STYLE_PAGE_SIZE) + 1;
+}
+
 export function ProfileBid({
   profile,
   styles,
   coverLetterStyles,
+  today,
 }: {
   profile: BidProfile;
   styles: ResumeStyleOption[];
   coverLetterStyles: ResumeStyleOption[];
+  today: string;
 }) {
   const [summaryPrompt, setSummaryPrompt] = useState(profile.summaryPrompt);
   const [includeSummary, setIncludeSummary] = useState(profile.includeSummary);
@@ -84,12 +101,14 @@ export function ProfileBid({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [styleOpen, setStyleOpen] = useState(false);
+  const [stylePage, setStylePage] = useState(1);
   const [styleId, setStyleId] = useState(profile.resumeStyleId);
   const [selectedStyleId, setSelectedStyleId] = useState(profile.resumeStyleId);
   const [styleName, setStyleName] = useState(profile.resumeStyleName);
   const [styleError, setStyleError] = useState("");
   const [savingStyle, setSavingStyle] = useState(false);
   const [coverStyleOpen, setCoverStyleOpen] = useState(false);
+  const [coverStylePage, setCoverStylePage] = useState(1);
   const [coverStyleId, setCoverStyleId] = useState(profile.coverLetterStyleId);
   const [selectedCoverStyleId, setSelectedCoverStyleId] = useState(profile.coverLetterStyleId);
   const [coverStyleName, setCoverStyleName] = useState(profile.coverLetterStyleName);
@@ -147,6 +166,7 @@ export function ProfileBid({
 
   function openStylePicker() {
     setSelectedStyleId(styleId);
+    setStylePage(stylePageFor(styles, styleId));
     setStyleError("");
     setStyleOpen(true);
   }
@@ -183,6 +203,7 @@ export function ProfileBid({
 
   function openCoverStylePicker() {
     setSelectedCoverStyleId(coverStyleId);
+    setCoverStylePage(stylePageFor(coverLetterStyles, coverStyleId));
     setCoverStyleError("");
     setCoverStyleOpen(true);
   }
@@ -357,6 +378,7 @@ export function ProfileBid({
       {historyOpen ? (
         <History
           items={profile.history}
+          today={today}
           onLeftPending={() => setPendingCount((current) => Math.max(0, current - 1))}
         />
       ) : (
@@ -465,34 +487,25 @@ export function ProfileBid({
             </h2>
             <p className="mt-1 text-sm text-[#6d7b8a]">{profile.name}</p>
             <div className="mt-5 grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
-              <div className="space-y-2">
-                {styles.length === 0 ? (
-                  <p className="text-sm text-[#6d7b8a]">No resume styles yet.</p>
-                ) : (
-                  styles.map((style) => (
-                    <label
-                      key={style.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
-                        selectedStyleId === style.id ? "border-[#e87722]" : "border-[#e3dcd2]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="resume-style"
-                        checked={selectedStyleId === style.id}
-                        onChange={() => setSelectedStyleId(style.id)}
-                      />
-                      {style.name}
-                    </label>
-                  ))
-                )}
-              </div>
+              <StyleNameList
+                styles={styles}
+                empty="No resume styles yet."
+                name="resume-style"
+                selectedId={selectedStyleId}
+                page={stylePage}
+                label="Resume style pages"
+                onSelect={setSelectedStyleId}
+                onPage={setStylePage}
+              />
               <StylePreview
                 key={selectedStyleId ?? "none"}
                 style={styles.find((style) => style.id === selectedStyleId) ?? null}
                 previewBase="/api/admin/resume-styles"
               />
             </div>
+            <StyleProfiles
+              style={styles.find((style) => style.id === selectedStyleId) ?? null}
+            />
             {styleError ? <p className="mt-3 text-sm text-red-700">{styleError}</p> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button className={bordered} type="button" onClick={() => setStyleOpen(false)}>
@@ -527,34 +540,25 @@ export function ProfileBid({
             </h2>
             <p className="mt-1 text-sm text-[#6d7b8a]">{profile.name}</p>
             <div className="mt-5 grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
-              <div className="space-y-2">
-                {coverLetterStyles.length === 0 ? (
-                  <p className="text-sm text-[#6d7b8a]">No cover letter styles yet.</p>
-                ) : (
-                  coverLetterStyles.map((style) => (
-                    <label
-                      key={style.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
-                        selectedCoverStyleId === style.id ? "border-[#e87722]" : "border-[#e3dcd2]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="cover-letter-style"
-                        checked={selectedCoverStyleId === style.id}
-                        onChange={() => setSelectedCoverStyleId(style.id)}
-                      />
-                      {style.name}
-                    </label>
-                  ))
-                )}
-              </div>
+              <StyleNameList
+                styles={coverLetterStyles}
+                empty="No cover letter styles yet."
+                name="cover-letter-style"
+                selectedId={selectedCoverStyleId}
+                page={coverStylePage}
+                label="Cover letter style pages"
+                onSelect={setSelectedCoverStyleId}
+                onPage={setCoverStylePage}
+              />
               <StylePreview
                 key={selectedCoverStyleId ?? "none"}
                 style={coverLetterStyles.find((style) => style.id === selectedCoverStyleId) ?? null}
                 previewBase="/api/admin/cover-letter-styles"
               />
             </div>
+            <StyleProfiles
+              style={coverLetterStyles.find((style) => style.id === selectedCoverStyleId) ?? null}
+            />
             {coverStyleError ? <p className="mt-3 text-sm text-red-700">{coverStyleError}</p> : null}
             <div className="mt-6 flex justify-end gap-2">
               <button className={bordered} type="button" onClick={() => setCoverStyleOpen(false)}>
@@ -573,6 +577,109 @@ export function ProfileBid({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function StyleNameList({
+  styles,
+  empty,
+  name,
+  selectedId,
+  page,
+  label,
+  onSelect,
+  onPage,
+}: {
+  styles: ResumeStyleOption[];
+  empty: string;
+  name: string;
+  selectedId: string | null;
+  page: number;
+  label: string;
+  onSelect: (id: string) => void;
+  onPage: (page: number) => void;
+}) {
+  const pageCount = Math.max(1, Math.ceil(styles.length / STYLE_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * STYLE_PAGE_SIZE;
+  const pageItems = styles.slice(start, start + STYLE_PAGE_SIZE);
+
+  return (
+    <div>
+      <div className="space-y-2">
+        {styles.length === 0 ? (
+          <p className="text-sm text-[#6d7b8a]">{empty}</p>
+        ) : (
+          pageItems.map((style) => (
+            <label
+              key={style.id}
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                selectedId === style.id ? "border-[#e87722]" : "border-[#e3dcd2]"
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                checked={selectedId === style.id}
+                onChange={() => onSelect(style.id)}
+              />
+              {style.name}
+            </label>
+          ))
+        )}
+      </div>
+      {styles.length > 0 ? (
+        <div className="mt-3 flex flex-col gap-2 text-sm text-[#3f4a55]" aria-label={label}>
+          <p>
+            {start + 1}–{start + pageItems.length} of {styles.length}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              className={pageButtonClass}
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => onPage(currentPage - 1)}
+            >
+              Previous
+            </button>
+            <span>
+              {currentPage} / {pageCount}
+            </span>
+            <button
+              className={pageButtonClass}
+              type="button"
+              disabled={currentPage >= pageCount}
+              onClick={() => onPage(currentPage + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function StyleProfiles({ style }: { style: ResumeStyleOption | null }) {
+  if (!style) return null;
+  return (
+    <div className="mt-5 rounded-xl border border-[#e6dfd4] px-4 py-3">
+      <p className="text-sm font-medium">Profiles using {style.name}</p>
+      {style.profiles.length === 0 ? (
+        <p className="mt-2 text-sm text-[#6d7b8a]">No profiles use this style.</p>
+      ) : (
+        <ul className="mt-2 space-y-1">
+          {style.profiles.map((profile) => (
+            <li key={profile.id} className="flex items-center justify-between gap-3 text-sm">
+              <span>{profile.name}</span>
+              <span className={profile.enabled ? "text-[#1c2740]" : "text-[#6d7b8a]"}>
+                {profile.enabled ? "Enabled" : "Disabled"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -689,14 +796,22 @@ function ContactLine({
 
 const PAGE_SIZE = 10;
 
-function History({ items, onLeftPending }: { items: BidHistoryItem[]; onLeftPending: () => void }) {
+function History({
+  items,
+  today,
+  onLeftPending,
+}: {
+  items: BidHistoryItem[];
+  today: string;
+  onLeftPending: () => void;
+}) {
   const [rows, setRows] = useState(items);
   const [schedulingId, setSchedulingId] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [preview, setPreview] = useState<{ title: string; text: string } | null>(null);
   const [previewingId, setPreviewingId] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(today);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
