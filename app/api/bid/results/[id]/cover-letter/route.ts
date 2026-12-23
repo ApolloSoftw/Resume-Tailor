@@ -1,6 +1,6 @@
 import { profileHeldByAccount, profileHoldInclude } from "@/lib/profile-admin";
 import { tailoredCoverLetterFile } from "@/lib/resume-file";
-import { contentDisposition } from "@/lib/resume-pdf";
+import { contentDisposition, parseResumeJson } from "@/lib/resume-pdf";
 import { profilePlace } from "@/lib/profile-fields";
 import { prisma } from "@/lib/prisma";
 import { requirePortal } from "@/lib/require-portal";
@@ -8,6 +8,10 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+function coverTitle(resumeJson: string) {
+  return parseResumeJson(resumeJson)?.headline.replace(/\*\*/g, "").trim() ?? "";
+}
 
 function letterDate(value: Date) {
   return new Intl.DateTimeFormat("en-US", {
@@ -29,7 +33,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       profile: {
         include: {
           ...profileHoldInclude,
-          coverLetterStyle: { select: { driveFileId: true, googleConnectionId: true } },
+          coverLetterStyle: { select: { id: true, driveFileId: true, googleConnectionId: true, styleConfig: true } },
         },
       },
     },
@@ -40,8 +44,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
   const file = await tailoredCoverLetterFile({
     coverLetterJson: bid.coverLetterJson,
-    styleConnectionId: bid.profile.coverLetterStyle?.googleConnectionId ?? "",
-    styleFileId: bid.profile.coverLetterStyle?.driveFileId ?? "",
+    style: bid.profile.coverLetterStyle,
     profile: {
       name: bid.profile.name,
       email: bid.profile.email,
@@ -49,6 +52,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       location: profilePlace(bid.profile.city, bid.profile.state, ""),
       linkedin: bid.profile.linkedinUrl,
     },
+    title: coverTitle(bid.resumeJson),
     dateLabel: letterDate(bid.bidDate),
   });
   if (!("pdf" in file)) return NextResponse.json({ error: file.error }, { status: file.status });

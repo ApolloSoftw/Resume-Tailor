@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     include: {
       profile: {
         include: {
-          resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
+          resumeStyle: { select: { id: true, driveFileId: true, googleConnectionId: true, styleConfig: true } },
         },
       },
     },
@@ -28,8 +28,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
   const file = await tailoredResumeFile({
     resumeJson: bid.resumeJson,
-    styleConnectionId: bid.profile.resumeStyle?.googleConnectionId ?? "",
-    styleFileId: bid.profile.resumeStyle?.driveFileId ?? "",
+    style: bid.profile.resumeStyle,
     profileName: bid.profile.name,
   });
   if (!("pdf" in file)) return NextResponse.json({ error: file.error }, { status: file.status });

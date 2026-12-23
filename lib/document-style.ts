@@ -6,7 +6,10 @@ import {
   uploadCoverLetterStylePdf,
   uploadResumeStylePdf,
 } from "@/lib/google-resume-style";
+import { analyzeStylePdf } from "@/lib/pdf-style/analyze";
+import { styleReport } from "@/lib/pdf-style/report";
 import { prisma } from "@/lib/prisma";
+import { styleConfigData } from "@/lib/style-config";
 import { renderPdfFirstPage } from "@/lib/resume-style-preview";
 import {
   coverLetterStylePdfName,
@@ -32,11 +35,23 @@ type StyleDelegate = {
   findMany: (args: { select: { id?: true; name: true } }) => Promise<Array<{ id: string; name: string }>>;
   findUnique: (args: { where: { id: string } }) => Promise<StyleRow | null>;
   create: (args: {
-    data: { name: string; previewPdf: string; driveFileId: string; googleConnectionId: string };
+    data: {
+      name: string;
+      previewPdf: string;
+      driveFileId: string;
+      googleConnectionId: string;
+      styleConfig: Prisma.InputJsonValue;
+    };
   }) => Promise<StyleRow>;
   update: (args: {
     where: { id: string };
-    data: { name: string; previewPdf?: string; driveFileId?: string; googleConnectionId?: string };
+    data: {
+      name: string;
+      previewPdf?: string;
+      driveFileId?: string;
+      googleConnectionId?: string;
+      styleConfig?: Prisma.InputJsonValue;
+    };
   }) => Promise<StyleRow>;
   delete: (args: { where: { id: string } }) => Promise<unknown>;
 };
@@ -51,6 +66,14 @@ function pdfName(kind: StyleKind, name: string) {
 
 function upload(kind: StyleKind) {
   return kind === "resume" ? uploadResumeStylePdf : uploadCoverLetterStylePdf;
+}
+
+/** Reads the style configuration from the PDF, or says why generated documents could not follow it. */
+async function checkStyle(kind: StyleKind, bytes: Uint8Array) {
+  const analysis = await analyzeStylePdf(kind === "resume" ? "resume" : "cover", bytes).catch(() => ({
+    error: "The style of this PDF could not be read.",
+  }));
+  return "error" in analysis ? analysis : { config: styleConfigData(analysis.spec), report: styleReport(analysis.spec) };
 }
 
 export async function createDocumentStyle(
@@ -68,6 +91,11 @@ export async function createDocumentStyle(
     return NextResponse.json({ error: "That style already exists." }, { status: 409 });
   }
 
+  const checked = await checkStyle(kind, parsed.bytes);
+  if ("error" in checked) {
+    return NextResponse.json({ error: checked.error }, { status: 400 });
+  }
+
   let uploaded: { fileId: string; link: string; connectionId: string } | null = null;
   try {
     uploaded = await upload(kind)(signer, pdfName(kind, parsed.name), parsed.bytes);
@@ -77,9 +105,10 @@ export async function createDocumentStyle(
         previewPdf: uploaded.link,
         driveFileId: uploaded.fileId,
         googleConnectionId: uploaded.connectionId,
+        styleConfig: checked.config,
       },
     });
-    return NextResponse.json({ style: resumeStyleJson(style) });
+    return NextResponse.json({ style: resumeStyleJson(style), report: checked.report });
   } catch (error) {
     if (uploaded) {
       await deleteResumeStylePdf(uploaded.connectionId, uploaded.fileId).catch(() => undefined);
@@ -104,6 +133,11 @@ export async function updateDocumentStyle(kind: StyleKind, signer: { id: string;
     return NextResponse.json({ error: "That style already exists." }, { status: 409 });
   }
 
+  const checked = parsed.bytes ? await checkStyle(kind, parsed.bytes) : null;
+  if (checked && "error" in checked) {
+    return NextResponse.json({ error: checked.error }, { status: 400 });
+  }
+
   let uploaded: { fileId: string; link: string; connectionId: string } | null = null;
   try {
     if (parsed.bytes) {
@@ -122,6 +156,7 @@ export async function updateDocumentStyle(kind: StyleKind, signer: { id: string;
             previewPdf: uploaded.link,
             driveFileId: uploaded.fileId,
             googleConnectionId: uploaded.connectionId,
+            styleConfig: checked?.config,
           }
         : { name: parsed.name },
     });
@@ -130,7 +165,7 @@ export async function updateDocumentStyle(kind: StyleKind, signer: { id: string;
       await deleteResumeStylePdf(current.googleConnectionId, current.driveFileId).catch(() => undefined);
     }
 
-    return NextResponse.json({ style: resumeStyleJson(style) });
+    return NextResponse.json({ style: resumeStyleJson(style), report: checked?.report });
   } catch (error) {
     if (uploaded) {
       await deleteResumeStylePdf(uploaded.connectionId, uploaded.fileId).catch(() => undefined);

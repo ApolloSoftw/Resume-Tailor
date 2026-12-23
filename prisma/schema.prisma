@@ -54,6 +54,7 @@ model ResumeStyle {
   previewPdf         String       @map("preview_pdf")
   driveFileId        String       @default("") @map("drive_file_id")
   googleConnectionId String       @default("") @map("google_connection_id")
+  styleConfig        Json?        @map("style_config")
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
   profiles           Profile[]
@@ -68,6 +69,7 @@ model CoverLetterStyle {
   previewPdf         String   @map("preview_pdf")
   driveFileId        String   @default("") @map("drive_file_id")
   googleConnectionId String   @default("") @map("google_connection_id")
+  styleConfig        Json?    @map("style_config")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   profiles           Profile[]
