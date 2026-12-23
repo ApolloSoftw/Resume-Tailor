@@ -1,5 +1,6 @@
-import { DriveActionError, downloadDriveFile } from "@/lib/google-resume-style";
+import { DriveActionError } from "@/lib/google-resume-style";
 import { buildCoverLetterPdf, buildTailoredResumePdf, type CoverLetterProfile } from "@/lib/resume-pdf";
+import { loadStyleSpec, type StoredStyle } from "@/lib/style-config";
 
 function pdfErrorMessage(error: unknown, fallback: string) {
   if (error instanceof DriveActionError) return error.message;
@@ -12,21 +13,20 @@ function pdfErrorMessage(error: unknown, fallback: string) {
 
 export async function tailoredResumeFile(input: {
   resumeJson: string;
-  styleConnectionId: string;
-  styleFileId: string;
+  style: StoredStyle | null | undefined;
   profileName: string;
 }) {
   const resumeJson = input.resumeJson.trim();
   if (!resumeJson || resumeJson.toLowerCase() === "none") {
     return { error: "Generate a resume before downloading it.", status: 400 as const };
   }
-  if (!input.styleFileId) {
+  if (!input.style?.driveFileId) {
     return { error: "Choose a resume style for this profile.", status: 400 as const };
   }
   try {
-    const styleBytes = await downloadDriveFile(input.styleConnectionId, input.styleFileId);
-    if (!styleBytes) return { error: "The selected resume style could not be loaded.", status: 502 as const };
-    const built = await buildTailoredResumePdf(resumeJson, styleBytes, input.profileName);
+    const style = await loadStyleSpec("resume", input.style);
+    if (!style.spec) return { error: style.error, status: style.status };
+    const built = await buildTailoredResumePdf(resumeJson, style.spec, input.profileName);
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;
   } catch (error) {
@@ -36,22 +36,22 @@ export async function tailoredResumeFile(input: {
 
 export async function tailoredCoverLetterFile(input: {
   coverLetterJson: string;
-  styleConnectionId: string;
-  styleFileId: string;
+  style: StoredStyle | null | undefined;
   profile: CoverLetterProfile;
   dateLabel: string;
+  title?: string;
 }) {
   const coverLetterJson = input.coverLetterJson.trim();
   if (!coverLetterJson || coverLetterJson.toLowerCase() === "none") {
     return { error: "Generate a cover letter before downloading it.", status: 400 as const };
   }
-  if (!input.styleFileId) {
+  if (!input.style?.driveFileId) {
     return { error: "Choose a cover letter style for this profile.", status: 400 as const };
   }
   try {
-    const styleBytes = await downloadDriveFile(input.styleConnectionId, input.styleFileId);
-    if (!styleBytes) return { error: "The selected cover letter style could not be loaded.", status: 502 as const };
-    const built = await buildCoverLetterPdf(coverLetterJson, styleBytes, input.profile, input.dateLabel);
+    const style = await loadStyleSpec("cover", input.style);
+    if (!style.spec) return { error: style.error, status: style.status };
+    const built = await buildCoverLetterPdf(coverLetterJson, style.spec, { ...input.profile, title: input.title ?? input.profile.title }, input.dateLabel);
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;
   } catch (error) {

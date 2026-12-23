@@ -14,7 +14,7 @@ export async function publishInterviewResume(
       jobUrl: { select: { company: true, role: true } },
       profile: {
         include: {
-          resumeStyle: { select: { driveFileId: true, googleConnectionId: true } },
+          resumeStyle: { select: { id: true, driveFileId: true, googleConnectionId: true, styleConfig: true } },
           accountHolds: {
             orderBy: { createdAt: "asc" },
             include: { account: { select: { id: true, permission: true } } },
@@ -40,8 +40,7 @@ export async function publishInterviewResume(
 
   const file = await tailoredResumeFile({
     resumeJson: bid.resumeJson,
-    styleConnectionId: bid.profile.resumeStyle?.googleConnectionId ?? "",
-    styleFileId: bid.profile.resumeStyle?.driveFileId ?? "",
+    style: bid.profile.resumeStyle,
     profileName: bid.profile.name,
   });
   if (!("pdf" in file)) return { error: file.error, status: file.status };

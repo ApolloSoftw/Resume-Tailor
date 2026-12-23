@@ -1,13 +1,14 @@
 "use client";
 
 import { IconAction, PencilIcon, TrashIcon } from "@/admin/icon-actions";
+import type { StyleReport } from "@/lib/pdf-style/report";
 import {
   isHttpUrl,
   parseResumeStyleName,
   RESUME_STYLE_NAME_LIMIT,
   RESUME_STYLE_PDF_LIMIT,
 } from "@/lib/resume-style";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export type ResumeStyleItem = {
   id: string;
@@ -114,6 +115,7 @@ function StyleCollection({
   const [editFile, setEditFile] = useState<File | null>(null);
   const [editKey, setEditKey] = useState(0);
   const [error, setError] = useState("");
+  const [detected, setDetected] = useState<{ name: string; report: StyleReport } | null>(null);
   const [pending, setPending] = useState<"add" | "save" | "delete" | null>(null);
   const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -145,16 +147,18 @@ function StyleCollection({
     }
     setPending("add");
     setError("");
+    setDetected(null);
     try {
       const response = await fetch(api, {
         method: "POST",
         body: styleForm(draftName, draftFile),
       });
-      const data = (await response.json()) as { error?: string; style?: ResumeStyleItem };
+      const data = (await response.json()) as { error?: string; style?: ResumeStyleItem; report?: StyleReport };
       if (!response.ok || !data.style) {
         setError(data.error || "Could not add this style.");
         return;
       }
+      if (data.report) setDetected({ name: data.style.name, report: data.report });
       setItems((current) => {
         const next = [...current, data.style as ResumeStyleItem];
         setPage(Math.ceil(next.length / PAGE_SIZE));
@@ -176,16 +180,18 @@ function StyleCollection({
     }
     setPending("save");
     setError("");
+    setDetected(null);
     try {
       const response = await fetch(`${api}/${id}`, {
         method: "PATCH",
         body: styleForm(editName, editFile),
       });
-      const data = (await response.json()) as { error?: string; style?: ResumeStyleItem };
+      const data = (await response.json()) as { error?: string; style?: ResumeStyleItem; report?: StyleReport };
       if (!response.ok || !data.style) {
         setError(data.error || "Could not save this style.");
         return;
       }
+      if (data.report) setDetected({ name: data.style.name, report: data.report });
       setItems((current) => current.map((item) => (item.id === id ? (data.style as ResumeStyleItem) : item)));
       setEditingId(null);
     } catch {
@@ -262,6 +268,32 @@ function StyleCollection({
       </div>
 
       {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
+
+      {detected ? (
+        <div className="mt-4 rounded-2xl border border-[#e6dfd4] bg-white p-4 text-sm" role="status">
+          <div className="flex items-start justify-between gap-4">
+            <p className="font-medium">Style read from “{detected.name}”</p>
+            <button className={pageButtonClass} type="button" onClick={() => setDetected(null)}>
+              Close
+            </button>
+          </div>
+          <dl className="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
+            {detected.report.items.map((item) => (
+              <Fragment key={item.label}>
+                <dt className="text-[#6d7b8a]">{item.label}</dt>
+                <dd>{item.value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          {detected.report.notes.length ? (
+            <ul className="mt-3 list-disc pl-5 text-amber-800">
+              {detected.report.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {items.length === 0 ? (
         <p className="mt-8 text-sm text-[#6d7b8a]">{empty}</p>
