@@ -15,6 +15,7 @@ export async function tailoredResumeFile(input: {
   resumeJson: string;
   style: StoredStyle | null | undefined;
   profileName: string;
+  linkedin: string;
 }) {
   const resumeJson = input.resumeJson.trim();
   if (!resumeJson || resumeJson.toLowerCase() === "none") {
@@ -26,7 +27,7 @@ export async function tailoredResumeFile(input: {
   try {
     const style = await loadStyleSpec("resume", input.style);
     if (!style.spec) return { error: style.error, status: style.status };
-    const built = await buildTailoredResumePdf(resumeJson, style.spec, input.profileName);
+    const built = await buildTailoredResumePdf(resumeJson, style.spec, input.profileName, input.linkedin);
     if ("error" in built) return { error: built.error, status: 400 as const };
     return built;
   } catch (error) {

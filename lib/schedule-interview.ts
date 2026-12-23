@@ -42,6 +42,7 @@ export async function publishInterviewResume(
     resumeJson: bid.resumeJson,
     style: bid.profile.resumeStyle,
     profileName: bid.profile.name,
+    linkedin: bid.profile.linkedinUrl,
   });
   if (!("pdf" in file)) return { error: file.error, status: file.status };
 
