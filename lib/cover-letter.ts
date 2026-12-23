@@ -1,25 +1,6 @@
 import { apiKeyFor } from "@/lib/api-key";
+import { chatCompletion, isInvalidModelError, modelCandidates } from "@/lib/openai-chat";
 import { resumeCost, roundCost } from "@/lib/resume-generate";
-
-type Usage = {
-  prompt_tokens?: number;
-  completion_tokens?: number;
-  input_tokens?: number;
-  output_tokens?: number;
-  cost?: number;
-  total_cost?: number;
-  prompt_tokens_details?: {
-    cached_tokens?: number;
-    cache_write_tokens?: number;
-    cache_write_tokens_details?: { ttl_30m_tokens?: number; ttl_12h_tokens?: number };
-  };
-};
-
-function modelCandidates(model: string) {
-  const trimmed = model.trim();
-  const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([slug, trimmed])];
-}
 
 function asLetter(content: string) {
   const json = content.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
@@ -58,31 +39,19 @@ async function complete(model: string, apiKey: string, prompt: string) {
 
   for (const modelId of modelCandidates(model)) {
     for (const extra of attempts) {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ model: modelId, messages, ...extra }),
-      });
-      const payload = (await response.json()) as {
-        error?: { message?: string };
-        choices?: Array<{ message?: { content?: string } }>;
-        usage?: Usage;
-        service_tier?: string;
-      };
-      if (response.ok) {
+      const result = await chatCompletion(apiKey, { model: modelId, messages, ...extra });
+      const payload = result.payload;
+      if (result.ok) {
         billed = roundCost(billed + resumeCost(modelId, payload.usage ?? null, null, payload.service_tier));
         const content = payload.choices?.[0]?.message?.content ?? "";
         if (content) return { content, cost: billed };
         lastError = "The resume model returned an empty cover letter.";
         continue;
       }
-      lastError = payload.error?.message || `Cover letter request failed (${response.status}).`;
-      if (/model/i.test(lastError) && /not found|does not exist|invalid/i.test(lastError)) break;
+      lastError = payload.error?.message || `Cover letter request failed (${result.status}).`;
+      if (isInvalidModelError(lastError)) break;
     }
+    if (!isInvalidModelError(lastError)) return { error: lastError, cost: billed };
   }
   return { error: lastError, cost: billed };
 }

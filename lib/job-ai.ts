@@ -1,4 +1,5 @@
 import { apiKeyFor } from "@/lib/api-key";
+import { chatCompletion, isInvalidModelError, modelCandidates } from "@/lib/openai-chat";
 
 export type AiJobFacts = {
   platform: string;
@@ -43,12 +44,6 @@ function parseFacts(content: string): AiJobFacts | null {
   }
 }
 
-function modelCandidates(model: string) {
-  const trimmed = model.trim();
-  const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([slug, trimmed])];
-}
-
 async function complete(model: string, apiKey: string, prompt: string): Promise<ChatResult> {
   const messages = [
     {
@@ -68,37 +63,20 @@ async function complete(model: string, apiKey: string, prompt: string): Promise<
 
   for (const modelId of modelCandidates(model)) {
     for (const extra of attempts) {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: modelId,
-          messages,
-          ...extra,
-        }),
-      });
+      const result = await chatCompletion(apiKey, { model: modelId, messages, ...extra });
+      const payload = result.payload;
 
-      const payload = (await response.json()) as {
-        error?: { message?: string };
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-
-      if (response.ok) {
+      if (result.ok) {
         const content = payload.choices?.[0]?.message?.content ?? "";
         if (content) return { content };
         lastError = "The job gather model returned an empty response.";
         continue;
       }
 
-      lastError = payload.error?.message || `Job gather model request failed (${response.status}).`;
-      if (/model/i.test(lastError) && /not found|does not exist|invalid/i.test(lastError)) {
-        break;
-      }
+      lastError = payload.error?.message || `Job gather model request failed (${result.status}).`;
+      if (isInvalidModelError(lastError)) break;
     }
+    if (!isInvalidModelError(lastError)) return { error: lastError };
   }
 
   return { error: lastError };

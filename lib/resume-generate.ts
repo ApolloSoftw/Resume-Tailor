@@ -1,4 +1,5 @@
 import { apiKeyFor } from "@/lib/api-key";
+import { chatCompletion, isInvalidModelError, modelCandidates } from "@/lib/openai-chat";
 import { loadPlatformJob } from "@/lib/job-platform";
 import { safeFetch } from "@/lib/employer/network";
 import type { EducationItem, WorkHistoryItem } from "@/lib/profile-fields";
@@ -50,12 +51,6 @@ const MODEL_PRICES: Array<{
   { match: /o3-mini/i, input: 1.1, output: 4.4, cached: 0.55 },
   { match: /o3/i, input: 2, output: 8, cached: 0.5 },
 ];
-
-function modelCandidates(model: string) {
-  const trimmed = model.trim();
-  const slug = trimmed.toLowerCase().replace(/[\s_]+/g, "-");
-  return [...new Set([slug, trimmed])];
-}
 
 function tierMultiplier(serviceTier: string | undefined) {
   const tier = (serviceTier || "default").toLowerCase();
@@ -258,31 +253,19 @@ async function complete(model: string, apiKey: string, prompt: string) {
 
   for (const modelId of modelCandidates(model)) {
     for (const extra of attempts) {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ model: modelId, messages, ...extra }),
-      });
-      const payload = (await response.json()) as {
-        error?: { message?: string };
-        choices?: Array<{ message?: { content?: string } }>;
-        usage?: Usage;
-        service_tier?: string;
-      };
-      if (response.ok) {
+      const result = await chatCompletion(apiKey, { model: modelId, messages, ...extra });
+      const payload = result.payload;
+      if (result.ok) {
         billed = roundCost(billed + resumeCost(modelId, payload.usage ?? null, null, payload.service_tier));
         const content = payload.choices?.[0]?.message?.content ?? "";
         if (content) return { content, cost: billed };
         lastError = "The resume model returned an empty response.";
         continue;
       }
-      lastError = payload.error?.message || `Resume model request failed (${response.status}).`;
-      if (/model/i.test(lastError) && /not found|does not exist|invalid/i.test(lastError)) break;
+      lastError = payload.error?.message || `Resume model request failed (${result.status}).`;
+      if (isInvalidModelError(lastError)) break;
     }
+    if (!isInvalidModelError(lastError)) return { error: lastError, cost: billed };
   }
   return { error: lastError, cost: billed };
 }
