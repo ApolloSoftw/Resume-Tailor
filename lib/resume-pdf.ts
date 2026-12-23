@@ -1,6 +1,7 @@
 import type { BlockSpec, SectionKey, StyleSpec } from "./pdf-style/analyze";
 import { esc, fillParts, renderPdf, sectionTitle, withoutPlaceholders, type OutputBlock, type Segment, type Value } from "./pdf-style/render";
 import type { TextStyle } from "./pdf-style/lines";
+import { withLinkedin } from "./pdf-style/linkedin";
 import type { Part, Token } from "./pdf-style/tokens";
 
 export type ResumeDocument = {
@@ -121,11 +122,14 @@ export function parseResumeJson(raw: string): ResumeDocument | null {
   };
 }
 
-export async function buildTailoredResumePdf(json: string, style: StyleSpec, profileName: string) {
+export async function buildTailoredResumePdf(json: string, style: StyleSpec, profileName: string, linkedin = "") {
   const resume = parseResumeJson(json);
   if (!resume) return { error: "The saved resume could not be read." };
   if (!resume.name) resume.name = profileName;
-  const pdf = await renderPdf(style, resumeBlocks(style, resume));
+  // The profile's address wins over whatever the saved resume recorded.
+  resume.contact.linkedin = linkedin.trim() || resume.contact.linkedin;
+  const layout = resume.contact.linkedin ? withLinkedin(style) : style;
+  const pdf = await renderPdf(layout, resumeBlocks(layout, resume));
   return { pdf, filename: resumeDownloadName(profileName) };
 }
 
@@ -166,9 +170,18 @@ function isUpper(value: string | undefined) {
 function contactValue(token: Token, contact: { email: string; phone: string; location: string; linkedin: string }) {
   if (token === "email") return plain(contact.email);
   if (token === "phone") return plain(contact.phone);
-  if (token === "linkedin") return plain(contact.linkedin);
+  if (token === "linkedin") return linkedinValue(contact.linkedin);
   if (token === "location") return plain(withoutZipcode(contact.location));
   return null;
+}
+
+/** Printed without "https://www." so it fits beside the email and phone; the link keeps the full address. */
+function linkedinValue(url: string): Value {
+  const value = url.replace(/\*\*/g, "").trim();
+  const label = value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+  if (!/^([a-z]+\.)?linkedin\.com\//i.test(label)) return plain(value);
+  const href = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  return { html: `<a href="${esc(href)}">${esc(label)}</a>` };
 }
 
 function headerBlocks(

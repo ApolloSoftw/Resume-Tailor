@@ -30,6 +30,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     resumeJson: bid.resumeJson,
     style: bid.profile.resumeStyle,
     profileName: bid.profile.name,
+    linkedin: bid.profile.linkedinUrl,
   });
   if (!("pdf" in file)) return NextResponse.json({ error: file.error }, { status: file.status });
   return new NextResponse(new Uint8Array(file.pdf), {

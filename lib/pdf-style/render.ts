@@ -164,6 +164,7 @@ html, body { margin: 0; padding: 0; width: ${page.width}pt; }
 .mk { display: inline-block; text-indent: 0; white-space: pre; line-height: inherit; }
 .d { position: absolute; z-index: -1; box-sizing: border-box; }
 strong { font-weight: 700; }
+a { color: inherit; text-decoration: none; white-space: nowrap; }
 @media print {
   .b, .row { break-inside: avoid; }
   .b[data-k="heading"], .b[data-k^="job:"], .b[data-k^="edu:0"] { break-after: avoid; }
