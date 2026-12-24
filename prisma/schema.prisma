@@ -214,6 +214,7 @@ model JobProfile {
   bidStatus  String   @default("pending") @map("bid_status")
   reason     String   @default("")
   bidDate    DateTime @default(now()) @map("bid_date")
+  addedAt    DateTime @default(now()) @map("added_date")
   resumeLink       String @default("") @map("resume_link")
   coverLetterLink  String @default("") @map("cover_letter_link")
   resumeJson       String @default("") @map("resume_json")
