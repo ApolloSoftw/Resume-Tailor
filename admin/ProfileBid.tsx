@@ -897,6 +897,11 @@ function History({
     setPage(1);
   }
 
+  function showAllDates() {
+    setDate("");
+    setPage(1);
+  }
+
   function changeCompany(value: string) {
     setCompany(value);
     setPage(1);
@@ -914,7 +919,7 @@ function History({
 
   return (
     <div className="mt-8">
-      <div className="grid gap-3 sm:grid-cols-[11rem_1fr_1fr_10rem]">
+      <div className="grid gap-3 sm:grid-cols-[11rem_auto_1fr_1fr_10rem]">
         <input
           className={searchClass}
           type="date"
@@ -922,6 +927,14 @@ function History({
           value={date}
           onChange={(event) => changeDate(event.target.value)}
         />
+        <button
+          className={`${bordered} shrink-0`}
+          type="button"
+          disabled={!date}
+          onClick={showAllDates}
+        >
+          All dates
+        </button>
         <input
           className={searchClass}
           aria-label="Company name"
