@@ -15,10 +15,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         resumeStyle: { select: { id: true, name: true } },
         coverLetterStyle: { select: { id: true, name: true } },
         jobProfiles: {
-          orderBy: [{ jobUrl: { addedAt: "asc" } }, { id: "asc" }],
+          orderBy: [{ addedAt: "asc" }, { id: "asc" }],
           include: {
             jobUrl: {
-              select: { company: true, role: true, platform: true, jobPlatformLink: true, addedAt: true },
+              select: { company: true, role: true, platform: true, jobPlatformLink: true },
             },
           },
         },
@@ -63,11 +63,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   }));
 
   const history: BidHistoryItem[] = [...profile.jobProfiles]
-    .sort((left, right) => left.jobUrl.addedAt.getTime() - right.jobUrl.addedAt.getTime() || left.id.localeCompare(right.id))
+    .sort((left, right) => left.addedAt.getTime() - right.addedAt.getTime() || left.id.localeCompare(right.id))
     .map((bid) => ({
       id: bid.id,
-      seekedDate: historyDate(bid.jobUrl.addedAt),
-      seekedIsoDate: historyDateKey(bid.jobUrl.addedAt),
+      seekedDate: historyDate(bid.addedAt),
+      seekedIsoDate: historyDateKey(bid.addedAt),
       submittedDate: bid.bidStatus === "pending" ? "" : historyDate(bid.bidDate),
       submittedIsoDate: bid.bidStatus === "pending" ? "" : historyDateKey(bid.bidDate),
       company: bid.jobUrl.company,

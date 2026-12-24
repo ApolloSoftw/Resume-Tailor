@@ -155,6 +155,7 @@ async function syncJobSheet(
           profileId: profile.id,
           already,
           bidStatus: "pending",
+          addedAt: new Date(),
         },
         select: { id: true },
       });
