@@ -20,6 +20,14 @@ export function newYorkMonthStart(now = new Date()) {
   return `${newYorkDateKey(now).slice(0, 8)}01`;
 }
 
+export function newYorkWeekStart(now = new Date()) {
+  const [year, month, day] = newYorkDateKey(now).split("-").map(Number);
+  const monday = new Date(Date.UTC(year, month - 1, day));
+  // getUTCDay() is 0 on Sunday, which belongs to the week that began six days earlier.
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
+}
+
 export function isNewYorkDateKey(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);

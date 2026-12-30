@@ -9,7 +9,7 @@ import {
   isNewYorkDateKey,
   newYorkDateKey,
   newYorkDateKeyLabel,
-  newYorkMonthStart,
+  newYorkWeekStart,
   newYorkRangeBounds,
 } from "@/lib/new-york-day";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +23,7 @@ export default async function DashboardPage({
   const today = newYorkDateKey();
   const requestedStart = firstParam(params.start);
   const requestedEnd = firstParam(params.end);
-  let startKey = isNewYorkDateKey(requestedStart) ? requestedStart : newYorkMonthStart();
+  let startKey = isNewYorkDateKey(requestedStart) ? requestedStart : newYorkWeekStart();
   let endKey = isNewYorkDateKey(requestedEnd) ? requestedEnd : today;
   if (startKey > endKey) {
     const swap = startKey;
